@@ -9,7 +9,9 @@ import {
   ARCH_R, AXLE_FRONT, AXLE_REAR, DOORS, DOOR_HALF, HALF_L, HALF_W, REAR_FLAT, ROOF_Y,
   SILL, WHEEL_R, WINDOW_FRONT, WINDOW_LOW, WINDOW_REAR, WINDOW_TOP, segment, wallRings,
 } from './busShell.js';
-import { HORN_ASPECT, SIGN, glowTexture, hornTexture, signTexture } from './busDecals.js';
+import {
+  HORN_ASPECT, SIGN, ZIEL_ASPECT, glowTexture, hornTexture, signTexture,
+} from './busDecals.js';
 import { dirtMaterial, dirtShell, dirtThreshold, leafDirt } from './busDirt.js';
 
 const YELLOW = COLOR.bus;
@@ -245,7 +247,7 @@ function buildRear() {
   }
   parts.push(beam([0, WINDOW_REAR, z + 0.05], [0.42, WINDOW_REAR + 0.13, z + 0.05], 0.014, GLASS_LINE, 4));
   // Gehäuse der Zielanzeige und dritte Bremsleuchte
-  flat(1.32, 0.3, 0.05, '#0d0f0e', 0, 2.25);
+  flat(2.0, 0.37, 0.05, '#0d0f0e', 0, 2.215);
   flat(1.0, 0.09, 0.03, DARK, 0, 2.5);
   // Leuchten
   for (const side of [-1, 1]) {
@@ -278,7 +280,7 @@ function buildFront() {
     // Kühlergrill
     box(1.0, 0.09, 0.03, DARK, 0, 0.72, z - 0.005),
     // Anzeigekasten oben in der Frontscheibe
-    box(1.5, 0.28, 0.06, '#0d0f0e', 0, 2.25, z + 0.06),
+    box(1.72, 0.32, 0.06, '#0d0f0e', 0, 2.235, z + 0.055),
     // Scheibenwischer
     beam([-0.55, WINDOW_FRONT, z - 0.03], [0.1, WINDOW_FRONT + 0.34, z], 0.014, GLASS_LINE, 4),
     beam([0.15, WINDOW_FRONT, z - 0.03], [0.78, WINDOW_FRONT + 0.34, z], 0.014, GLASS_LINE, 4),
@@ -424,9 +426,10 @@ function buildHorns() {
 }
 
 function buildSigns() {
+  const ziel = (width) => decal(width, width / ZIEL_ASPECT, SIGN.ziel);
   return mergeDecals([
-    decal(1.24, 0.26, SIGN.ziel).translate(0, 2.25, HALF_L + 0.045),
-    decal(1.4, 0.26, SIGN.ziel).rotateY(Math.PI).translate(0, 2.25, -HALF_L + 0.025),
+    ziel(1.96).translate(0, 2.215, HALF_L + 0.045),
+    ziel(1.68).rotateY(Math.PI).translate(0, 2.235, -HALF_L + 0.02),
     decal(0.56, 0.13, SIGN.schild).translate(0, 0.455, HALF_L + 0.125),
     decal(0.5, 0.11, SIGN.schild).rotateY(Math.PI).translate(0, 0.45, -HALF_L - 0.11),
   ]);
