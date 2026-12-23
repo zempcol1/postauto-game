@@ -1,6 +1,10 @@
 # Festhalten!
 
+**[Play it in your browser](https://zempcol1.github.io/postauto-game/)**
+
 *"Festhalten!"* See how stressful a day in a Swiss Postauto can be when you are the one behind the wheel.
+
+[![Gameplay: a yellow Postauto brakes hard for three cows crossing a mountain road. The coffee spills over, and a complaint about it has just arrived in the customer service panel on the right.](media/screenshot.png)](https://zempcol1.github.io/postauto-game/)
 
 The S-Bahn won't wait, there are cows on the road, the coffee is sloshing in the back, and someone is still running for the bus. Drive well and you get praise. Drive badly and you get complaints, and you can watch live what customer service does with them.
 
