@@ -1,0 +1,6 @@
+# Interne Notizen, bleiben lokal
+docs/
+
+node_modules/
+.DS_Store
+Thumbs.db
