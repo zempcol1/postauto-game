@@ -15,7 +15,7 @@ const VERDICTS = [
 // Eine geklärte Beschwerde zählt nicht, eine ehrliche halb, eine Ausrede stärker.
 const WEIGHT = { geklaert: 0, ehrlich: 0.5, ausrede: 1.4 };
 
-export function createReport({ stats, coffee, cases, counts, handled }) {
+export function createReport({ stats, coffee, cases, counts }) {
   const weight = (types, base) =>
     cases.filter((c) => types.includes(c.type)).reduce((n, c) => n + base * (WEIGHT[c.verdict] ?? 1), 0);
 
@@ -70,7 +70,11 @@ export function createReport({ stats, coffee, cases, counts, handled }) {
     verdict: VERDICTS.find(([min]) => grade >= min)[1],
     trainCaught: stats.trainCaught,
     counts: { ...counts },
-    handled: { ...handled },
+    // Nach Weg gezählt, damit auch noch offene Rückfragen dabei sind.
+    handled: {
+      kurz: cases.filter((c) => c.route === 'kurz').length,
+      fahrer: cases.filter((c) => c.route === 'fahrer').length,
+    },
     cases: cases.map(({ kind, topic, route, target, text, outcome }) => ({ kind, topic, route, target, text, outcome })),
   };
 }
