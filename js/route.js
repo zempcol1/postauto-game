@@ -172,15 +172,15 @@ export const START_MINUTE = 7 * 60 + 12;
 // due: Fahrplanminuten nach Abfahrt. waiting: Leute, die einsteigen wollen.
 export const STOPS = [
   { id: 'post', name: 'Oberchäswil, Post', short: 'Post', s: 30, due: 0, waiting: 0, alight: 0 },
-  { id: 'chueweid', name: 'Chueweid', short: 'Chueweid', s: 370, due: 4, waiting: 3, alight: 0 },
-  { id: 'kehre', name: 'Spitzkehre', short: 'Spitzkehre', s: 850, due: 8, waiting: 2, alight: 1 },
-  { id: 'schulhaus', name: 'Schulhaus', short: 'Schulhaus', s: 1340, due: 12.5, waiting: 4, alight: 2 },
-  { id: 'dorf', name: 'Unterchäswil, Dorf', short: 'Dorf', s: 1735, due: 17.5, waiting: 3, alight: 1 },
-  { id: 'bahnhof', name: 'Unterchäswil, Bahnhof', short: 'Bahnhof', s: 2210, due: 21.5, waiting: 0, alight: 99 },
+  { id: 'chueweid', name: 'Chueweid', short: 'Chueweid', s: 370, due: 5, waiting: 3, alight: 0 },
+  { id: 'kehre', name: 'Spitzkehre', short: 'Spitzkehre', s: 850, due: 9.5, waiting: 2, alight: 1 },
+  { id: 'schulhaus', name: 'Schulhaus', short: 'Schulhaus', s: 1340, due: 14.5, waiting: 4, alight: 2 },
+  { id: 'dorf', name: 'Unterchäswil, Dorf', short: 'Dorf', s: 1735, due: 19.5, waiting: 3, alight: 1 },
+  { id: 'bahnhof', name: 'Hauptbahnhof', short: 'Hauptbahnhof', s: 2210, due: 24, waiting: 0, alight: 99 },
 ];
 
-// Abfahrt des Zugs, Fahrplanminuten nach dem Start.
-export const TRAIN_DEPARTS = 23.5;
+// Abfahrt der S-Bahn, Fahrplanminuten nach dem Start. Bis dahin wartet sie am Perron.
+export const TRAIN_DEPARTS = 26;
 
 export const COWS = [{ s: 545 }, { s: 1455 }];
 export const KIDS = { s: 1275, d: 7.5 };
@@ -188,12 +188,9 @@ export const KIDS = { s: 1275, d: 7.5 };
 export const GALLERY = { from: 1085, to: 1185 };
 export const TRACTOR = { from: 1500, to: 1690 };
 export const RAIL = { from: 1850, d: 22, platform: [2150, 2270] };
-// Matsch und Kuhfladen in der eigenen Spur.
-export const MUD = [
-  { s: 215, d: 2.4 }, { s: 470, d: 2.0 }, { s: 590, d: 1.7 }, { s: 640, d: 2.6 },
-  { s: 1030, d: 2.2 }, { s: 1240, d: 1.8 }, { s: 1495, d: 2.3 }, { s: 1560, d: 2.0 },
-  { s: 1625, d: 2.5 }, { s: 1900, d: 2.0 },
-];
+// Kuhfladen und Matsch in der eigenen Spur. Ausweichen muss niemand: Wer
+// langsam durchfährt, bleibt sauber.
+export const MUD = [{ s: 230, d: 2.1 }, { s: 605, d: 2.1 }, { s: 1235, d: 2.1 }, { s: 1900, d: 2.1 }];
 // Häusergruppen: Bereich entlang der Strecke, in dem Chalets stehen.
 export const VILLAGES = [
   { from: -40, to: 130, density: 1, church: 95 },
