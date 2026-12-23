@@ -12,12 +12,12 @@ const DARK_WOOD = '#54321f';
 // Der Sockel reicht tief in den Boden, damit am Hang nichts schwebt.
 
 /** Dünne Fläche, z. B. Fenster. ry dreht sie von +z weg. */
-function panel(w, h, color, x, y, z, ry = 0) {
+export function panel(w, h, color, x, y, z, ry = 0) {
   return paint(new THREE.PlaneGeometry(w, h), color).rotateY(ry).translate(x, y, z);
 }
 
 /** Giebeldreieck als Prisma, First entlang z. */
-function gable(w, h, l, y, color) {
+export function gable(w, h, l, y, color) {
   const x = w / 2;
   const z = l / 2;
   const p = [
@@ -31,7 +31,7 @@ function gable(w, h, l, y, color) {
 }
 
 /** Zwei Dachflächen mit Überstand. w, l: Grundriss, h: Giebelhöhe über y. */
-function roof(w, h, l, y, color, over = 1) {
+export function roof(w, h, l, y, color, over = 1) {
   const slope = Math.atan2(h, w / 2);
   const length = (w / 2 + over) / Math.cos(slope);
   return [-1, 1].map((side) => {
@@ -223,6 +223,9 @@ export function buildVillages(ctx) {
     settle(house.mesh, matrix, s, radius);
     return true;
   };
+
+  // Fester Platz im Dorf gegenüber der Kirche, sonst klafft dort eine Lücke.
+  tryHouse(prototypes[3], 1757, 18, -1.15);
 
   // Reihen parallel zur Strasse, nach hinten lockerer.
   for (const village of VILLAGES) {
