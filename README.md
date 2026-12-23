@@ -18,6 +18,14 @@ A round takes about four minutes and runs in the browser, on a computer or a pho
 
 Tip: brake gently and there will still be coffee in the cup when you arrive.
 
+## Under the hood
+
+I built this to try out [Three.js](https://threejs.org) and to see how far a game gets on a purely static page.
+
+- **No server, no framework, no build step.** Just HTML, CSS and plain JavaScript modules.
+- **No 3D model files, no images, no recordings.** The bus, the cows and the landscape are built in code, and the browser makes the sounds itself with the Web Audio API.
+- **Biggest lesson:** a bus that simply turns around its middle feels like a box on ice. It only felt like a bus once the rear axle followed the front wheels.
+
 ---
 
 Unofficial game. Not made, commissioned or endorsed by PostAuto AG.
