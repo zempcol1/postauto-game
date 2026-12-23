@@ -140,7 +140,7 @@ export const TYPES = {
     topic: 'Fahrstil',
     route: onlyDriverKnows,
     texts: [
-      '{{Von hinten angefahren!}} Mein Fass ist {{voll Gülle}}. Das hätte für alle {{anders ausgehen}} können.',
+      '{{Von hinten angefahren!}} Mein Fass war {{voll Gülle}}. Jetzt ist es {{Ihr Bus}}.',
     ],
     prompt: 'Du bist auf einen Traktor aufgefahren. Was ist passiert?',
     options: [

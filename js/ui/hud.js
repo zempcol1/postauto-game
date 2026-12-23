@@ -50,10 +50,20 @@ function writer(apply) {
   };
 }
 
+// Gülle auf der Scheibe: grosse Kleckse mit ein paar Spritzern darum herum.
+const SPLAT = `<svg class="splat" viewBox="0 0 100 60" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${
+  [[16, 16, 7], [44, 9, 5], [78, 20, 9], [31, 38, 8], [62, 44, 6], [90, 48, 5], [8, 50, 5]].map(([x, y, r], n) => `<g>${
+    Array.from({ length: 9 }, (_, i) => {
+      const a = i * 2.4 + n;
+      const far = i ? r * (0.55 + ((i * 7 + n * 3) % 5) * 0.2) : 0;
+      return `<circle cx="${(x + Math.cos(a) * far).toFixed(1)}" cy="${(y + Math.sin(a) * far).toFixed(1)}" r="${(i ? r * (0.62 - i * 0.055) : r).toFixed(1)}"/>`;
+    }).join('')}</g>`).join('')}</svg>`;
+
 export function createHud(root) {
   const board = html(BOARD);
   const dash = html(DASH);
-  root.replaceChildren(board, dash);
+  const splat = html(SPLAT);
+  root.replaceChildren(splat, board, dash);
   const $ = (selector) => root.querySelector(selector);
 
   const line = $('.line');
@@ -148,6 +158,11 @@ export function createHud(root) {
     toast(text, tone = 'gut') {
       toastUntil = performance.now() + TOAST_MS;
       show(text, tone);
+    },
+    splat() {
+      splat.classList.remove('is-on');
+      splat.getBoundingClientRect(); // Animation neu starten
+      splat.classList.add('is-on');
     },
     setTouch(on) {
       document.body.classList.toggle('is-touch', on);

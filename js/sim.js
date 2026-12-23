@@ -1,7 +1,7 @@
 // Fahrsimulation: Bus, Haltestellen, Verkehr, Kühe, Zug. Reine Logik ohne
 // DOM und Three.js. Alles, was passiert, geht über emit(name, daten) hinaus.
 import {
-  at, STOPS, COWS, KIDS, MUD, TRACTOR, RAIL, TRAIN_DEPARTS, SECONDS_PER_MINUTE, LANE,
+  at, STOPS, COWS, KIDS, MUD, GALLERY, TRACTOR, RAIL, TRAIN_DEPARTS, SECONDS_PER_MINUTE, LANE,
 } from './route.js';
 
 const TOP_SPEED = 17; // m/s, etwa 60 km/h
@@ -96,7 +96,9 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
   function updatePeople(dt) {
     const near = bus.s;
     for (const p of [...state.people]) {
-      if (p.role === 'kid') {
+      if (p.role === 'angry') {
+        if (bus.s - p.s > 60) remove(state.people, p);
+      } else if (p.role === 'kid') {
         p.wave = Math.abs(p.s - near) < 90 ? 1 : 0;
       } else if (p.role === 'wait') {
         const dist = p.s - near;
@@ -166,6 +168,20 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
     return { s: h.s, cows, active: false, done: false, hit: false, harsh: false, slow: false };
   });
 
+  // Ein Salto in die Wiese, Landung auf allen vieren. Danach schaut sie beleidigt.
+  function flyCow(cow, dt) {
+    const f = cow.fly;
+    f.time += dt;
+    const u = Math.min(1, f.time / 1.5);
+    cow.s = f.s + f.far * u;
+    cow.d = f.d + (-cow.from * 8 - f.d) * u;
+    cow.h = 18 * u * (1 - u);
+    cow.flip = Math.PI * 2 * u;
+    cow.phase += u < 1 ? dt * 16 : 0;
+    cow.walk = u < 1 ? 1 : 0;
+    cow.landed = Math.max(0, f.time - 1.5);
+  }
+
   function updateCows(dt) {
     for (const herd of herds) {
       const dist = herd.s - bus.s;
@@ -178,6 +194,11 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
       if (dist < 70 && dist > -10) lastCow = state.time;
       let across = 0;
       for (const cow of herd.cows) {
+        if (cow.fly) {
+          flyCow(cow, dt);
+          across++;
+          continue;
+        }
         const target = -cow.from * 9.5;
         cow.rush = Math.max(0, cow.rush - dt);
         const speed = cow.rush > 0 ? 3.4 : 1.35;
@@ -192,10 +213,11 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
             herd.hit = true;
             stats.hits++;
             jolt(0.3);
-            emit('cowHit', context());
+            emit('cowHit', context({ side: -cow.from }));
             for (const c of herd.cows) c.rush = 6;
-          }
-          if (ahead > 0) bus.v = 0;
+            cow.fly = { time: 0, s: cow.s, d: cow.d, far: clamp(bus.v, 5, 12) };
+            bus.v *= 0.2;
+          } else if (ahead > 0) bus.v = 0;
         }
       }
       if (across === herd.cows.length) {
@@ -208,6 +230,10 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
     for (const herd of herds) {
       if (!herd.done) continue;
       for (const cow of herd.cows) {
+        if (cow.fly) {
+          flyCow(cow, dt);
+          continue;
+        }
         const before = cow.d;
         cow.d = approach(cow.d, -cow.from * 9.5, 1.35 * dt);
         cow.phase += Math.abs(cow.d - before) * 3;
@@ -217,6 +243,28 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
   }
 
   // --- Verkehr -----------------------------------------------------------
+  // Nach einem Zusammenstoss: Hüpfer, Pirouette, Endstation Wiese.
+  function spinCar(car, dt) {
+    car.v = approach(car.v, 0, 6 * dt); // zuerst rückwärts, der Bus ist schwerer
+    car.s -= car.v * dt;
+    car.travelled += car.v * dt;
+    car.up -= 15 * dt;
+    car.h += car.up * dt;
+    if (car.h < 0) {
+      car.h = 0;
+      car.up = car.up < -1.5 ? -car.up * 0.42 : 0;
+    }
+    const grounded = car.h === 0;
+    car.spin = approach(car.spin, 0, (grounded ? 12 : 3) * dt);
+    car.turn += car.spin * dt;
+    car.out = approach(car.out, 0, (grounded ? 7 : 2) * dt);
+    car.d = approach(car.d, car.rest, car.out * dt);
+    if (car.spin === 0 && !car.angry && car.rest < -5) {
+      car.angry = true; // die Person steigt aus und schimpft
+      addPerson({ role: 'angry', s: car.s + 0.4, d: car.d + 2.2, face: Math.PI / 2, jump: true });
+    }
+  }
+
   function updateTraffic(dt) {
     timers.car -= dt;
     if (timers.car <= 0 && state.phase === 'drive' && bus.s > 420 && bus.s < 1950) {
@@ -224,8 +272,13 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
       state.cars.push({ id: personId++, seed: 1 + Math.floor(random() * 50), s: bus.s + 240, d: -LANE, v: 10, hit: false, travelled: 0 });
     }
     for (const car of [...state.cars]) {
+      if (car.hit) {
+        spinCar(car, dt);
+        if (car.s - bus.s < -30) remove(state.cars, car);
+        continue;
+      }
       const bend = Math.abs(at(car.s).kappa);
-      let want = car.hit ? 0 : Math.min(11, Math.sqrt(3.2 / Math.max(bend, 0.004)));
+      let want = Math.min(11, Math.sqrt(3.2 / Math.max(bend, 0.004)));
       for (const herd of herds) {
         const gap = car.s - herd.s;
         if (herd.active && gap > 0 && gap < 24) want = 0;
@@ -236,24 +289,28 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
       const gap = car.s - bus.s;
       if (gap > -8 && gap < 60 && car.v > 3) lastTraffic = state.time;
       // Weicht etwas aus, wenn der Bus zu weit links ist.
-      const squeeze = !car.hit && gap > 0 && gap < 40 && bus.d < 1.1;
-      car.d = approach(car.d, car.hit ? -4.6 : squeeze ? -3 : -LANE, 1.6 * dt);
-      if (!car.hit && Math.abs(gap) < BUS_HALF + 2 && Math.abs(car.d - bus.d) < 2.05) {
+      const squeeze = gap > 0 && gap < 40 && bus.d < 1.1;
+      car.d = approach(car.d, squeeze ? -3 : -LANE, 1.6 * dt);
+      if (Math.abs(gap) < BUS_HALF + 2 && Math.abs(car.d - bus.d) < 2.05) {
         car.hit = true;
+        Object.assign(car, { v: -(6 + bus.v), h: 0, up: 5.5, turn: 0, spin: (random() < 0.5 ? -1 : 1) * 9, out: 7.5, rest: bus.s > GALLERY.from - 12 && bus.s < GALLERY.to + 12 ? -4 : -9 });
         stats.hits++;
         bus.v *= 0.25;
         bus.d = Math.min(EDGE, bus.d + 0.5);
         jolt(0.3);
         emit('crash', context());
       }
-      if (gap < -70 || (car.hit && gap < -30)) remove(state.cars, car);
+      if (gap < -70) remove(state.cars, car);
     }
 
     const t = state.tractor;
     if (!t && withTractor && bus.s > TRACTOR.from - 95 && bus.s < TRACTOR.from) {
-      state.tractor = { s: TRACTOR.from, d: LANE, v: 0, travelled: 0, hit: false };
+      state.tractor = { h: 0, up: 0, s: TRACTOR.from, d: LANE, v: 0, travelled: 0, hit: false };
     } else if (t) {
       const turning = t.s > TRACTOR.to;
+      t.up -= 15 * dt;
+      t.h = Math.max(0, t.h + t.up * dt);
+      if (t.h === 0) t.up = 0;
       t.v = approach(t.v, t.hit ? 8 : 6.2, 1.5 * dt);
       t.s += t.v * dt * (turning ? 0.7 : 1);
       t.travelled += t.v * dt;
@@ -263,6 +320,9 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
       if (gap > 0 && gap < BUS_HALF + 5 && Math.abs(t.d - bus.d) < 2.1) {
         if (bus.v - t.v > 2 && !t.hit) {
           t.hit = true;
+          t.up = 4;
+          bus.dirt = 1; // das Fass war voll
+          mustClean = true;
           stats.hits++;
           jolt(0.25);
           emit('tractorHit', context());
@@ -394,7 +454,7 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
         state.stopPhase = 'boarding';
         timers.step = 0;
         emit('doorsOpen', { stop });
-        if (mustClean && !last) {
+        if (mustClean) {
           mustClean = false;
           driver = addPerson({ role: 'driver', driver: true, s: bus.s + DOOR, d: bus.d + 0.4, job: 'out', leg: 0, time: 0 });
           emit('driverOut');

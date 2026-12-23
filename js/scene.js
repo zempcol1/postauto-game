@@ -4,6 +4,7 @@ import { createWorld } from './world.js';
 import * as models from './models.js';
 import { at, place, RAIL, GALLERY } from './route.js';
 import { COLOR } from './geo.js';
+import { createImpact } from './impact.js';
 import { RAIL_TOP, PLATFORM_TOP } from './world/rail.js';
 
 // Das Startplakat: Ort, Kühe und Blick je nach Bildschirmform.
@@ -77,6 +78,9 @@ export function createScene(canvas, { quality }) {
     }
   }
 
+  const impact = createImpact(scene);
+  let rattle = 0; // 1 direkt nach einem Zusammenstoss, klingt aus
+
   // --- Matschspritzer und Noten --------------------------------------------
   const bits = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 0.16, 0.16), new THREE.MeshLambertMaterial({ color: COLOR.mud }), 40);
   bits.frustumCulled = false;
@@ -121,6 +125,12 @@ export function createScene(canvas, { quality }) {
       drop.v.set(Math.cos(p.heading) * out, 2 + Math.random() * (strong ? 4.5 : 2), Math.sin(p.heading) * out);
       drop.life = 1.1;
     }
+  }
+  /** kind: crash | cowHit | tractorHit */
+  function bang(kind, side) {
+    impact.bang(kind, busPose.s, busPose.d, side);
+    rattle = 1;
+    if (camera_) camera_.shake = 0.55;
   }
   function playNotes() {
     notes.forEach((note, i) => {
@@ -216,11 +226,13 @@ export function createScene(canvas, { quality }) {
     busPose.s = b.s;
     busPose.d = b.d;
 
-    put(bus.group, b.s, b.d, b.psi);
+    rattle = Math.max(0, rattle - dt * 0.9);
+    const hit = rattle * rattle;
+    put(bus.group, b.s, b.d, b.psi, Math.abs(Math.sin(clock * 13)) * 0.3 * hit);
     tilt(bus.group, b.s);
     bus.roll(moved);
     bus.setSteer(b.steer * 0.8 + at(b.s).kappa * 12);
-    bus.setLean(b.accel * 0.007, -b.sway * 0.013 + (b.offroad ? Math.sin(clock * 31) * 0.012 : 0));
+    bus.setLean(b.accel * 0.007, -b.sway * 0.013 + Math.sin(clock * 17) * 0.11 * hit + (b.offroad ? Math.sin(clock * 31) * 0.012 : 0));
     bus.setBrake(b.braking);
     bus.setDoors(b.doors);
     bus.setDirt(b.dirt);
@@ -238,21 +250,35 @@ export function createScene(canvas, { quality }) {
     }
     (mode === 'intro' ? POSTER.cows : state.cows).forEach((cow, i) => {
       const model = use(`cow${i}`, `cow${cow.seed}`, () => models.createCow(cow.seed));
-      put(model.group, cow.s, cow.d, (-cow.from * Math.PI) / 2);
+      if (cow.fly) {
+        // Salto um die eigene Mitte, danach federt sie kurz nach und dreht sich zum Bus.
+        const u = Math.min(1, cow.fly.time / 1.5);
+        const squash = 1 - 0.35 * Math.exp(-5 * cow.landed) * Math.cos(cow.landed * 22) * (u < 1 ? 0 : 1);
+        put(model.group, cow.s, cow.d, cow.from * Math.PI * (u - 0.5), cow.h + (1 - Math.cos(cow.flip)) * 0.75);
+        model.group.rotation.order = 'YXZ';
+        model.group.rotation.x = -cow.flip;
+        model.group.scale.set(1 + (1 - squash) * 0.4, squash, 1 + (1 - squash) * 0.4);
+        if (u === 1 && cow.landed < 6) impact.dizzy(model.group.position.x, model.group.position.y + 2.2, model.group.position.z, clock);
+      } else {
+        put(model.group, cow.s, cow.d, (-cow.from * Math.PI) / 2);
+        model.group.scale.setScalar(1);
+      }
       model.walk(cow.phase, cow.walk);
     });
     for (const car of state.cars) {
       const seed = car.seed % 6;
       const model = use(`car${car.id}`, `car${seed}`, () => models.createCar(seed));
-      put(model.group, car.s, car.d, Math.PI);
+      put(model.group, car.s, car.d, Math.PI + (car.turn ?? 0), car.h ?? 0);
       tilt(model.group, car.s, -1);
+      model.group.rotation.z = (car.h ?? 0) * 0.35 * Math.sign(car.spin ?? 0);
       model.roll(car.v * dt);
     }
     if (state.tractor) {
       const t = state.tractor;
       const model = use('tractor', 'tractor', models.createTractor);
-      put(model.group, t.s, t.d, t.d > 2.3 ? Math.min(0.6, (t.d - 2.1) * 0.25) : 0);
+      put(model.group, t.s, t.d, t.d > 2.3 ? Math.min(0.6, (t.d - 2.1) * 0.25) : 0, t.h);
       tilt(model.group, t.s);
+      model.group.rotation.x -= t.h * 0.3;
       model.roll(t.v * dt);
     }
     state.mud.forEach((m, i) => {
@@ -271,6 +297,7 @@ export function createScene(canvas, { quality }) {
     train.setDoors(state.train.doors);
 
     updateEffects(dt);
+    impact.update(dt);
     world.update(dt, bus.group.position);
     follow(state, b, dt, mode);
     renderer.render(scene, camera);
@@ -291,5 +318,5 @@ export function createScene(canvas, { quality }) {
   new ResizeObserver(resize).observe(canvas);
   resize();
 
-  return { render, splash, playNotes, renderer, camera, reset: () => { camera_ = null; } };
+  return { render, splash, bang, playNotes, renderer, camera, reset: () => { camera_ = null; rattle = 0; } };
 }
