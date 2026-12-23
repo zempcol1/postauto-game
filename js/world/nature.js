@@ -58,7 +58,10 @@ const TONES = {
 };
 const NEAR = 85;
 
-const PORTAL_TREES = [
+// Von Hand gesetzt [s, d, Art, Grösse]: Dorfbäume neben dem Chalet gegenüber
+// der Kirche und die Gruppe auf dem Hügel über dem Tunnel.
+const PLACED_TREES = [
+  [1740, 14.5, 'leaf', 1.05], [1743.5, 19, 'leaf', 0.85], [1770, 14, 'leaf', 0.9],
   [1812, 25, 'tall', 0.9], [1817, 31, 'tall', 1.05], [1822, 23, 'young', 1], [1826, 28, 'larch', 0.85],
   [1831, 34, 'tall', 1.1], [1836, 26, 'tall', 0.8], [1841, 32, 'young', 1.1], [1808, 34, 'leaf', 1],
 ];
@@ -105,8 +108,7 @@ export function plantTrees(ctx) {
     put(kind, x, y, z, v, 0.8 + size * 0.55);
   });
 
-  // Baumgruppe auf dem Hügel über dem Tunnel, sie kündigt die Bahn an.
-  for (const [s, d, tone, scale] of PORTAL_TREES) {
+  for (const [s, d, tone, scale] of PLACED_TREES) {
     const p = point(s, d);
     put(tone, p[0], terrain.heightAt(p[0], p[2]), p[2], { s, dist: d }, scale);
   }
