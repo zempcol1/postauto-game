@@ -20,4 +20,4 @@ Tip: brake gently and there will still be coffee in the cup when you arrive.
 
 ---
 
-Unofficial game, not made by or associated with PostAuto AG at all.
+Unofficial game. Not made, commissioned or endorsed by PostAuto AG.
