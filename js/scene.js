@@ -178,6 +178,7 @@ export function createScene(canvas, { quality }) {
   };
 
   let camera_ = null;
+  let heading = 0; // Winkel des Busses, verzögert
   let lift = -1; // so weit rutscht das Bild nach oben (Anteil der Höhe)
   let clock = 0;
   let travelled = 0;
@@ -185,6 +186,7 @@ export function createScene(canvas, { quality }) {
 
   function follow(state, b, dt, mode) {
     let goal;
+    heading = damp(heading, b.psi, 4, dt);
     if (mode === 'intro') {
       const { back, side, up, ahead, aside, height } = POSTER.view(camera.aspect);
       const sway = Math.sin(clock * 0.12);
@@ -196,10 +198,13 @@ export function createScene(canvas, { quality }) {
     } else {
       // Hoch genug, um über den Bus auf Kühe zu sehen, in der Galerie unter dem Dach.
       const roofed = b.s > GALLERY.from - 25 && b.s < GALLERY.to + 25;
-      goal = { back: 13 + b.v * 0.06, side: b.rear * 0.85, up: roofed ? 5.4 : 6.5, ahead: 12, aside: b.d * 0.6 + 0.2 + Math.max(-1.7, Math.min(1.7, b.psi * 7)), height: 1.4 };
+      // Die Kamera schwenkt mit etwas Verzögerung hinter den Bus, wie jemand, der hinterherfährt.
+      const back = 13 + b.v * 0.06;
+      const swing = heading * 0.75;
+      goal = { back, side: b.d * 0.85 - swing * back, up: roofed ? 5.4 : 6.5, ahead: 12, aside: b.d * 0.75 + 0.2 + swing * 12, height: 1.4 };
     }
     if (!camera_ || (mode === 'intro') !== camera_.intro) camera_ = { ...goal, shake: 0, intro: mode === 'intro' };
-    for (const k of Object.keys(goal)) camera_[k] = damp(camera_[k], goal[k], k === 'side' || k === 'aside' ? 6 : 2, dt);
+    for (const k of Object.keys(goal)) camera_[k] = damp(camera_[k], goal[k], k === 'side' || k === 'aside' ? 9 : 2, dt);
     camera_.shake = damp(camera_.shake, b.offroad ? 0.12 : 0, 8, dt);
     const c = camera_;
     const eye = place(b.s - c.back, c.side);
@@ -231,7 +236,7 @@ export function createScene(canvas, { quality }) {
     put(bus.group, b.s, b.d, b.psi, Math.abs(Math.sin(clock * 13)) * 0.3 * hit);
     tilt(bus.group, b.s);
     bus.roll(moved);
-    bus.setSteer(b.steer * 0.8 + at(b.s).kappa * 12);
+    bus.setSteer(b.wheel * 2);
     bus.setLean(b.accel * 0.007, -b.sway * 0.013 + Math.sin(clock * 17) * 0.11 * hit + (b.offroad ? Math.sin(clock * 31) * 0.012 : 0));
     bus.setBrake(b.braking);
     bus.setDoors(b.doors);
@@ -318,5 +323,5 @@ export function createScene(canvas, { quality }) {
   new ResizeObserver(resize).observe(canvas);
   resize();
 
-  return { render, splash, bang, playNotes, renderer, camera, reset: () => { camera_ = null; rattle = 0; } };
+  return { render, splash, bang, playNotes, renderer, camera, reset: () => { camera_ = null; rattle = 0; heading = 0; } };
 }

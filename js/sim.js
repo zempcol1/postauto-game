@@ -14,8 +14,11 @@ const CURVE_LIMIT = 4.7; // Querbeschleunigung, m/s²
 const EDGE = 4.3; // weiter kommt der Bus nicht zur Seite
 const DOOR = 3.6; // Vordertüre vor der Busmitte
 const AXLE = 2.55; // Hinterachse hinter der Busmitte
-const PIVOT = 1.4; // so weit hinter der Mitte liegt der Drehpunkt beim Einlenken
-const MAX_ANGLE = 0.42; // stärkster Winkel zur Strasse, nur langsam möglich
+const WHEELBASE = 4.8;
+const MAX_TURN = Math.tan(0.57) / WHEELBASE; // Drehung je Meter bei vollem Einschlag
+const MAX_YAW = 0.42; // rad/s, schneller dreht kein Bus
+const SIDE_GRIP = 4; // m/s² zur Seite, mehr geben die Reifen nicht her
+const MAX_ANGLE = 0.36; // stärkster Winkel zur Strasse, nur langsam möglich
 const SIDEWAYS = 2.4; // m/s zur Seite bei vollem Einschlag
 const DRIFT = 1.3; // m/s nach aussen in einer engen Kurve, wenn niemand lenkt
 const DRY_SPEED = 8.5; // bis etwa 30 km/h spritzt nichts
@@ -27,7 +30,7 @@ const approach = (v, target, step) => (v < target ? Math.min(target, v + step) :
 
 export function createSim({ random = Math.random, emit = () => {} } = {}) {
   const bus = {
-    s: STOPS[0].s, d: LANE, rear: LANE, v: 0, psi: 0, steer: 0, sway: 0,
+    s: STOPS[0].s, d: LANE, rear: LANE, v: 0, psi: 0, yaw: 0, steer: 0, wheel: 0, sway: 0,
     gas: 0, brake: 0, accel: 0, lateral: 0,
     dirt: 0, coffee: 1, spill: 0, slosh: 0, sloshV: 0, doors: 0, braking: false, offroad: false,
   };
@@ -296,7 +299,7 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
         Object.assign(car, { v: -(6 + bus.v), h: 0, up: 5.5, turn: 0, spin: (random() < 0.5 ? -1 : 1) * 9, out: 7.5, rest: bus.s > GALLERY.from - 12 && bus.s < GALLERY.to + 12 ? -4 : -9 });
         stats.hits++;
         bus.v *= 0.25;
-        bus.d = Math.min(EDGE, bus.d + 0.5);
+        bus.rear = Math.min(EDGE, bus.rear + 0.5);
         jolt(0.3);
         emit('crash', context());
       }
@@ -586,9 +589,9 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
     const real = dt > 0 ? (bus.v - before) / dt : 0;
     bus.accel += (real - bus.accel) * Math.min(1, dt * 14);
 
-    // Lenken: psi ist der Winkel des Busses zur Strasse. Je langsamer der Bus
-    // fährt, desto stärker lenkt er ein. Seitwärts ist er dadurch immer etwa
-    // gleich schnell und hat langsam viel mehr Zeit zum Ausweichen.
+    // Lenken wie mit einem echten Fahrwerk: Die Hinterachse rollt immer genau in
+    // die Richtung, in die der Bus zeigt, und drehen kann er nur im Fahren, so
+    // weit es Radeinschlag und Tempo zulassen. psi ist sein Winkel zur Strasse.
     const steer = (input.right ? 1 : 0) - (input.left ? 1 : 0);
     bus.steer = approach(bus.steer, steer, dt * 8);
     bus.lateral = -road.kappa * bus.v * bus.v; // zieht nach aussen
@@ -604,22 +607,26 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
     // der eigenen Spur führt er nach einem Moment von selbst zurück.
     const offset = clamp(bus.d, LANE - 0.8, LANE + 0.8) - bus.d;
     if (!steer && Math.abs(offset) < 0.9) aside += offset * 0.6 * clamp(timers.hands - 0.8, 0, 1) * Math.max(0, 1 - Math.abs(bend) * 6);
-    let angle = clamp(aside / Math.max(bus.v, 1), -MAX_ANGLE, MAX_ANGLE);
     // Zu schnell in der Kurve schiebt es ihn nach aussen.
-    angle += Math.sign(bus.lateral) * Math.min(0.2, Math.max(0, Math.abs(bus.lateral) - 3.2) * 0.03);
-    // Am Strassenrand richtet sich der Bus auf, statt schräg am Rand zu schleifen.
-    const room = angle > 0 ? EDGE - bus.d : bus.d + EDGE;
-    angle *= clamp(room / 1.3, 0, 1);
-    const turn = (angle - bus.psi) * Math.min(1, dt * Math.min(11, 3 + bus.v * 1.6) * Math.min(1, bus.v));
-    // Beim Einlenken zieht die Nase voraus. Beim Geradestellen folgt das Heck,
-    // sonst würde der Bus nach jedem Antippen wieder zurückpendeln.
-    const leads = turn * bus.psi >= 0 ? PIVOT * turn : 0;
-    bus.psi += turn;
-    bus.d = clamp(bus.d + Math.sin(bus.psi) * bus.v * dt + leads, -EDGE, EDGE);
-    bus.rear = bus.d - Math.sin(bus.psi) * AXLE;
+    aside += Math.sign(bus.lateral) * Math.min(3, Math.max(0, Math.abs(bus.lateral) - 3.2) * 0.4);
+    // So schnell stellt sich der Bus auf den gewünschten Winkel ein. Langsam zählt
+    // die gefahrene Strecke: Beim Geradestellen fährt er noch ein Stück dorthin,
+    // wo er hinzeigt, und die Mitte pendelt nie zurück.
+    const settle = Math.min(2.8, (0.7 * bus.v) / AXLE);
+    // Am Strassenrand rechtzeitig aufrichten, statt schräg am Rand zu schleifen.
+    const drift = Math.sin(bus.psi) * bus.v / Math.max(settle, 0.1);
+    const room = aside > 0 ? EDGE - bus.d - Math.max(0, drift) : bus.d + EDGE + Math.min(0, drift);
+    const angle = clamp(aside / Math.max(bus.v, 1), -MAX_ANGLE, MAX_ANGLE) * clamp(room / 0.8, 0, 1);
+    const most = Math.min(MAX_YAW, bus.v * MAX_TURN, SIDE_GRIP / Math.max(bus.v, 1));
+    bus.yaw = approach(bus.yaw, clamp((angle - bus.psi) * settle, -most, most), most * 7 * dt);
+    bus.psi += bus.yaw * dt;
+    bus.rear = clamp(bus.rear + Math.sin(bus.psi) * bus.v * dt, -EDGE, EDGE);
+    bus.d = clamp(bus.rear + Math.sin(bus.psi) * AXLE, -EDGE, EDGE);
+    // Radeinschlag, der genau zu diesem Bogen gehört. Die Strasse dreht mit.
+    bus.wheel = Math.atan(WHEELBASE * ((bus.v > 0.3 ? bus.yaw / bus.v : 0) + road.kappa));
     if (Math.abs(bus.d) === EDGE) bus.v *= 1 - 0.5 * dt;
     // Was man im Bus spürt: Kurve und Lenkbewegung zusammen.
-    const swerve = dt > 0 ? clamp((-turn / dt) * bus.v, -3.5, 3.5) : 0;
+    const swerve = clamp(-bus.yaw * bus.v, -3.5, 3.5);
     bus.sway += (bus.lateral + swerve - bus.sway) * Math.min(1, dt * 10);
     bus.s += bus.v * Math.cos(bus.psi) * dt;
   }
