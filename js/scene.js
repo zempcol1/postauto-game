@@ -6,6 +6,16 @@ import { at, place, RAIL, GALLERY } from './route.js';
 import { COLOR } from './geo.js';
 import { RAIL_TOP, PLATFORM_TOP } from './world/rail.js';
 
+// Das Startplakat: Ort, Kühe und Blick je nach Bildschirmform.
+const POSTER = {
+  s: 545,
+  cows: [[553, 6.4, 2], [557, 8.6, 0], [560, 7.2, 1]].map(([s, d, seed]) => ({ s, d, seed, from: 1, phase: seed, walk: 0 })),
+  wide: { back: 11.5, side: 6.5, up: 1.8, ahead: 8, aside: -2, height: 4, lift: 0.02 },
+  normal: { back: 11, side: 6.5, up: 1.8, ahead: 8, aside: -2, height: 4, lift: 0 },
+  tall: { back: 14, side: 5.6, up: 2.3, ahead: 8, aside: -0.2, height: 4, lift: 0.05 },
+  view: (aspect) => (aspect < 1 ? POSTER.tall : aspect > 2.05 ? POSTER.wide : POSTER.normal),
+};
+
 const damp = (from, to, rate, dt) => from + (to - from) * (1 - Math.exp(-rate * dt));
 
 export function createScene(canvas, { quality }) {
@@ -158,17 +168,17 @@ export function createScene(canvas, { quality }) {
   };
 
   let camera_ = null;
+  let lift = -1; // so weit rutscht das Bild nach oben (Anteil der Höhe)
   let clock = 0;
   let travelled = 0;
   let lastS = 30;
 
-  function follow(state, dt, mode) {
-    const b = state.bus;
+  function follow(state, b, dt, mode) {
     let goal;
     if (mode === 'intro') {
-      // Schräg von hinten auf der Sonnenseite, der Bus steht im oberen Bildteil.
+      const { back, side, up, ahead, aside, height } = POSTER.view(camera.aspect);
       const sway = Math.sin(clock * 0.12);
-      goal = { back: 13 + sway * 1.5, side: 6.4 + sway * 1.6, up: 3.4, ahead: 5, aside: -0.5, height: -1.6 };
+      goal = { back: back + sway * 0.6, side: side + sway * 0.6, up, ahead, aside, height };
     } else if (state.phase === 'arrived' || state.phase === 'finished') {
       goal = { back: 17, side: -5, up: 8, ahead: 8, aside: 12, height: 1.2 };
     } else if (state.phase === 'stop') {
@@ -176,7 +186,7 @@ export function createScene(canvas, { quality }) {
     } else {
       // Hoch genug, um über den Bus auf Kühe zu sehen, in der Galerie unter dem Dach.
       const roofed = b.s > GALLERY.from - 25 && b.s < GALLERY.to + 25;
-      goal = { back: 13 + b.v * 0.06, side: b.rear * 0.85, up: roofed ? 5.4 : 6.5, ahead: 12, aside: b.d * 0.6 + 0.2 + b.psi * 7, height: 1.4 };
+      goal = { back: 13 + b.v * 0.06, side: b.rear * 0.85, up: roofed ? 5.4 : 6.5, ahead: 12, aside: b.d * 0.6 + 0.2 + Math.max(-1.7, Math.min(1.7, b.psi * 7)), height: 1.4 };
     }
     if (!camera_ || (mode === 'intro') !== camera_.intro) camera_ = { ...goal, shake: 0, intro: mode === 'intro' };
     for (const k of Object.keys(goal)) camera_[k] = damp(camera_[k], goal[k], k === 'side' || k === 'aside' ? 6 : 2, dt);
@@ -188,11 +198,17 @@ export function createScene(canvas, { quality }) {
     const look = place(b.s + c.ahead, c.aside, c.height);
     camera.position.set(eye.x, ground + c.up + Math.sin(clock * 47) * c.shake, eye.z);
     camera.lookAt(look.x, look.y, look.z);
+    // Unten liegen im Hochformat die Tasten und auf dem Plakat der Fuss. Der Bus soll darüber stehen.
+    const wanted = mode === 'intro' ? POSTER.view(camera.aspect).lift : camera.aspect < 1 ? 0.15 : 0;
+    if (wanted !== lift) {
+      lift = wanted;
+      camera.setViewOffset(100, 100, 0, lift * 100, 100, 100);
+    }
   }
 
   function render(state, dt, mode = 'play') {
     clock += dt;
-    const b = state.bus;
+    const b = mode === 'intro' ? { ...state.bus, s: POSTER.s } : state.bus;
     if (Math.abs(b.s - lastS) > 30) lastS = b.s; // neue Runde
     const moved = b.s - lastS;
     travelled += moved;
@@ -219,7 +235,7 @@ export function createScene(canvas, { quality }) {
       person.walk(p.phase, p.walk);
       person.wave(p.wave || (p.jump ? 1 : 0), clock + p.id);
     }
-    state.cows.forEach((cow, i) => {
+    (mode === 'intro' ? POSTER.cows : state.cows).forEach((cow, i) => {
       const model = use(`cow${i}`, `cow${cow.seed}`, () => models.createCow(cow.seed));
       put(model.group, cow.s, cow.d, (-cow.from * Math.PI) / 2);
       model.walk(cow.phase, cow.walk);
@@ -255,7 +271,7 @@ export function createScene(canvas, { quality }) {
 
     updateEffects(dt);
     world.update(dt, bus.group.position);
-    follow(state, dt, mode);
+    follow(state, b, dt, mode);
     renderer.render(scene, camera);
   }
 
