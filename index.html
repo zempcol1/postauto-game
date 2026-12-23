@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bitte festhalten!</title>
+<meta name="description" content="Schau, wie stressig der Alltag im Postauto ist, wenn du selber am Steuer sitzt! Kühe auf der Strasse, Kafi in der Tasse und eine S-Bahn, die nicht wartet.">
+<meta name="theme-color" content="#1f4037">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%231c2321'/%3E%3Cpath d='M6 7h20v17H6z' fill='%23ffcc00'/%3E%3Cpath d='M8 9h16v8H8z' fill='%231c2321'/%3E%3Cpath d='M8 19h4v3H8zM20 19h4v3h-4z' fill='%23fff'/%3E%3Cpath d='M7 24h5v3H7zM20 24h5v3h-5z' fill='%23ffcc00'/%3E%3C/svg%3E">
+<link rel="preload" href="./fonts/shrikhand.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="./fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="./css/style.css">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js" } }
+</script>
+</head>
+<body data-screen="start">
+
+<div id="app" class="app">
+
+  <main id="stage" class="stage">
+    <canvas id="view" class="view" aria-label="Blick von hinten auf das Postauto"></canvas>
+    <div id="hud" class="hud"></div>
+
+    <div id="controls" class="controls">
+      <div class="controls__left">
+        <button type="button" class="key" data-control="left" aria-label="Nach links lenken">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M20 6 9 16l11 10"/></svg>
+        </button>
+        <button type="button" class="key" data-control="right" aria-label="Nach rechts lenken">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><path d="m12 6 11 10-11 10"/></svg>
+        </button>
+      </div>
+      <div class="controls__extra">
+        <button type="button" class="key key--horn" data-control="horn" aria-label="Posthorn">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 9h16a6.5 6.5 0 1 1-6.5 6.5C12.5 11.8 15 9.5 19 9.5c4 0 6-1.5 10-5.5v13c-3-3-5-4-8-4.3"/></svg>
+          <span>Horn</span>
+        </button>
+        <button type="button" class="key key--stop" data-control="stop" aria-label="Notbremse">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 6v12M16 24v1"/></svg>
+          <span>Stopp</span>
+        </button>
+      </div>
+      <div class="controls__right">
+        <button type="button" class="key key--pedal" data-control="brake" aria-label="Bremse">
+          <span>Bremse</span>
+        </button>
+        <button type="button" class="key key--pedal" data-control="gas" aria-label="Gas">
+          <span>Gas</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- aria-pressed="true" heisst stumm, das Symbol folgt per CSS -->
+    <button type="button" id="mute" class="mute" data-control="mute" aria-pressed="false" aria-label="Ton aus" title="Ton (M)">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path class="mute__box" d="M3 9h4l5-4v14l-5-4H3z"/>
+        <path class="mute__waves" d="M15.5 9.5a3.5 3.5 0 0 1 0 5M18 7a7 7 0 0 1 0 10"/>
+        <path class="mute__cross" d="m16 9.5 5 5m0-5-5 5"/>
+      </svg>
+    </button>
+  </main>
+
+  <aside id="desk" class="desk" aria-label="Kundendienst"></aside>
+
+  <div id="screens" class="screens"></div>
+
+  <!-- Meldung statt Spiel: file://, kein JavaScript. main.js kann sie bei fehlendem WebGL auch zeigen. -->
+  <div id="notice" class="notice" role="alert" hidden>
+    <div class="notice__sheet">
+      <h1 id="notice-title">So fährt der Bus nicht los</h1>
+      <p id="notice-text">Du hast die Datei direkt vom Laufwerk geöffnet. Browser laden die Spielteile so nicht.
+        Öffne das Spiel über seine Webadresse, dann fährt es los.</p>
+    </div>
+  </div>
+</div>
+
+<noscript>
+  <div class="notice">
+    <div class="notice__sheet">
+      <h1>Bitte JavaScript einschalten</h1>
+      <p>«Bitte festhalten!» ist ein Browserspiel und fährt ohne JavaScript nicht los.</p>
+    </div>
+  </div>
+</noscript>
+
+<script>
+  // Klassisches Skript: läuft auch über file://, wo Module gesperrt sind.
+  if (location.protocol === 'file:') document.getElementById('notice').hidden = false;
+</script>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
