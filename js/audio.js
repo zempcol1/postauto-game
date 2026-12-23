@@ -144,6 +144,19 @@ export function createAudio() {
       tone(110, 0, 0.3, { type: 'square', slide: 40, volume: 0.35, cutoff: 500 });
       hiss(0, 0.25, { from: 1200, to: 300, volume: 0.4 });
     },
+    // Blech, Glas und eine Radkappe, die davonrollt.
+    krach: () => {
+      tone(95, 0, 0.45, { type: 'square', slide: 32, volume: 0.5, cutoff: 420 });
+      hiss(0, 0.5, { from: 3200, to: 400, volume: 0.6, q: 0.5 });
+      for (const [f, t] of [[523, 0.02], [741, 0.05], [1187, 0.09], [1663, 0.15]]) tone(f, t, 0.5, { type: 'triangle', slide: f * 0.96, volume: 0.1 });
+      for (let i = 0, t = 0.8; i < 11; i++, t += 0.17 * 0.86 ** i) tone(1900 + (i % 2) * 260, t, 0.09, { type: 'triangle', volume: 0.05 });
+    },
+    hupe: () => [[415, 0.35], [523, 0.35]].forEach(([f, t]) => tone(f, t, 1.1, { type: 'square', slide: f * 0.72, volume: 0.09, cutoff: 1500 })),
+    boing: () => {
+      tone(140, 0, 0.3, { type: 'triangle', slide: 620, volume: 0.3 });
+      tone(640, 0.28, 1.1, { type: 'sine', slide: 180, volume: 0.12 });
+      tone(180, 1.45, 0.25, { type: 'triangle', slide: 90, volume: 0.35 });
+    },
     // Druckluft: kurzes Zischen, dann die Türen.
     doors: () => {
       hiss(0, 0.28, { from: 5200, to: 3800, volume: 0.16, q: 0.6 });

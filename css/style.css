@@ -104,6 +104,13 @@ body[data-screen='start'] :is(.desk, .hud, .controls, .mute) { display: none; }
 .kafi__drops circle:nth-child(even) { animation-delay: .06s !important; }
 @keyframes drop { 0% { opacity: 1; transform: translateY(14px); } 35% { opacity: 1; transform: translateY(-14px); } 100% { opacity: 0; transform: translateY(60px); } }
 
+.splat { position: absolute; inset: 0; width: 100%; height: 100%; fill: #5d3c1c; visibility: hidden; }
+.splat.is-on { animation: wipe 3.6s ease-in both; }
+.splat.is-on g { animation: run 3.6s ease-in both; }
+.splat.is-on g:nth-child(2n) { animation-duration: 2.9s; }
+@keyframes wipe { 0%, 60% { visibility: visible; opacity: .94; } 100% { visibility: hidden; opacity: 0; } }
+@keyframes run { 0% { transform: translateY(-2px); } 30% { transform: none; } 100% { transform: translateY(16px); } }
+
 .mute { position: absolute; top: 16px; right: 16px; width: 44px; height: 44px; border-radius: 50%; background: rgb(20 35 31 / .72); color: var(--cream); display: grid; place-items: center; z-index: 4; }
 .mute svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .mute__box { fill: currentColor; }

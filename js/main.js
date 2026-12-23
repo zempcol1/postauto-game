@@ -10,6 +10,8 @@ import { at, STOPS, START_MINUTE } from './route.js';
 
 const STEP = 1 / 60; // längster Simulationsschritt
 const MAX_FINAL_QUESTIONS = 2;
+const IMPACTS = ['crash', 'cowHit', 'tractorHit'];
+const SLOW_MS = 650; // Zeitlupe nach einem Zusammenstoss
 const touch = matchMedia('(pointer: coarse)').matches;
 const $ = (id) => document.getElementById(id);
 
@@ -35,6 +37,7 @@ let mode = 'intro'; // intro | play | question | report
 let askAt = Infinity; // Zeitpunkt der nächsten Rückfrage (Spielzeit)
 let finalQuestions = 0;
 let lastStage = '';
+let slowUntil = 0;
 
 const clockText = (minutes) => {
   const m = Math.floor(START_MINUTE + minutes);
@@ -68,8 +71,8 @@ const TOASTS = {
   curve: ['Zu schnell in der Kurve.', 'schlecht'],
   offroad: ['Das war nicht mehr die Strasse.', 'schlecht'],
   cowHit: ['Muh! Die Kuh Flöckli ist beleidigt.', 'schlecht'],
-  crash: ['Da war der Aussenspiegel weg.', 'schlecht'],
-  tractorHit: ['Aufgefahren. Zum Glück nur Gülle.', 'schlecht'],
+  crash: ['Der parkiert jetzt in der Wiese.', 'schlecht'],
+  tractorHit: ['Das Fass war voll. Am nächsten Halt musst du putzen.', 'schlecht'],
   missed: ['Haltestelle verpasst.', 'schlecht'],
   left: ['Da standen noch Leute.', 'schlecht'],
   runnerLeft: ['Er war fast da.', 'schlecht'],
@@ -82,8 +85,8 @@ const TOASTS = {
   cleaned: ['Wieder sauber!', 'gut'],
 };
 const SOUNDS = {
-  brake: ['screech', 'spill'], curve: ['screech', 'spill'], offroad: ['bump'], cowHit: ['bump', 'moo'], crash: ['bump', 'screech'],
-  tractorHit: ['bump'], cowsAhead: ['bells'], arrive: ['doors', 'chime'], depart: ['doors'], kids: ['cheer'], cowWait: ['moo'],
+  brake: ['screech', 'spill'], curve: ['screech', 'spill'], offroad: ['bump'], cowHit: ['bump', 'boing', 'moo'], crash: ['krach', 'hupe'],
+  tractorHit: ['krach', 'splash'], cowsAhead: ['bells'], arrive: ['doors', 'chime'], depart: ['doors'], kids: ['cheer'], cowWait: ['moo'],
   waited: ['chime'], trainLeaves: ['train'], splash: ['splash'], scrub: ['scrub'], cleaned: ['chime'],
 };
 
@@ -91,6 +94,11 @@ function onEvent(name, data) {
   if (TOASTS[name]) hud.toast(...TOASTS[name]);
   for (const sound of SOUNDS[name] ?? []) audio.play(sound);
   if (name === 'splash') scene.splash(true);
+  if (IMPACTS.includes(name)) {
+    scene.bang(name, data?.side);
+    slowUntil = performance.now() + SLOW_MS;
+    if (name === 'tractorHit') hud.splat();
+  }
   if (name === 'trainLeaves' && !data.caught) hud.toast('Die S-Bahn fährt ohne deine Fahrgäste ab.', 'schlecht');
   if (name === 'doorsOpen') askAt = round.sim.state.time + 0.5;
   if (name === 'terminus') hud.toast(data.caught ? 'Anschluss erreicht!' : 'Die S-Bahn ist weg.', data.caught ? 'gut' : 'schlecht');
@@ -239,7 +247,7 @@ function begin() {
 
 let last = performance.now();
 function frame(now) {
-  const dt = Math.min(0.1, (now - last) / 1000);
+  const dt = Math.min(0.1, (now - last) / 1000) * (now < slowUntil ? 0.3 : 1);
   last = now;
   if (mode === 'play') {
     // Die ganze Bildzeit in gleiche Schritte teilen, sonst ruckelt es auf Bildschirmen mit mehr als 60 Hz.
