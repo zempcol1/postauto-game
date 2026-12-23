@@ -77,14 +77,14 @@ const TOASTS = {
   waited: ['Gewartet. Das merkt man sich.', 'gut'],
   kids: ['Die Kinder jubeln.', 'gut'],
   cowWait: ['Die Herde ist drüben.', 'gut'],
-  splash: ['Platsch! Am nächsten Halt wird geputzt.', 'schlecht'],
-  cleaners: ['Das Reinigungsteam putzt den Bus.', 'gut'],
+  splash: ['Platsch! Am nächsten Halt musst du putzen.', 'schlecht'],
+  driverOut: ['Raus und putzen!', 'schlecht'],
   cleaned: ['Wieder sauber!', 'gut'],
 };
 const SOUNDS = {
   brake: ['screech', 'spill'], curve: ['screech', 'spill'], offroad: ['bump'], cowHit: ['bump', 'moo'], crash: ['bump', 'screech'],
   tractorHit: ['bump'], cowsAhead: ['bells'], arrive: ['doors', 'chime'], depart: ['doors'], kids: ['cheer'], cowWait: ['moo'],
-  waited: ['chime'], trainLeaves: ['train'], splash: ['splash'], cleaned: ['chime'],
+  waited: ['chime'], trainLeaves: ['train'], splash: ['splash'], scrub: ['scrub'], cleaned: ['chime'],
 };
 
 function onEvent(name, data) {
@@ -174,6 +174,7 @@ function hintFor(sim) {
   const terminus = state.stats.trainCaught ? 'Endstation. Alle umsteigen!' : 'Endstation. Die nächste S-Bahn fährt in 30 Minuten.';
   if (state.phase === 'stop') {
     if (bus.s > LAST - 60) return state.train.left ? null : 'Endstation. Alle umsteigen!';
+    if (state.people.some((p) => p.driver)) return 'Erst putzen, dann fahren.';
     if (state.stopPhase === 'runner') return 'Da rennt noch jemand! Wartest du?';
     if (state.stopPhase === 'ready') return 'Alle drin. Losfahren!';
     return state.stopPhase === 'closing' ? null : 'Türen offen. Warte, bis alle drin sind.';
@@ -210,6 +211,7 @@ function hudState() {
     speed: Math.round(bus.v * 3.6),
     coffee: bus.coffee,
     slosh: bus.slosh,
+    spilling: bus.spill > 0,
     dirt: bus.dirt,
     next: stop ? { name: stop.name, due: clockText(stop.due), metres: Math.max(0, Math.round((stop.s - bus.s) / 10) * 10) } : null,
     delay: Math.max(0, state.delay),

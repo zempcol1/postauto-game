@@ -17,6 +17,7 @@ const AXLE = 2.55; // Hinterachse hinter der Busmitte
 const PIVOT = 1.4; // so weit hinter der Mitte liegt der Drehpunkt beim Einlenken
 const MAX_ANGLE = 0.42; // stärkster Winkel zur Strasse, nur langsam möglich
 const SIDEWAYS = 2.4; // m/s zur Seite bei vollem Einschlag
+const DRIFT = 1.3; // m/s nach aussen in einer engen Kurve, wenn niemand lenkt
 const DRY_SPEED = 8.5; // bis etwa 30 km/h spritzt nichts
 const BUS_HALF = 5.25;
 const TRAIN_STOP = 2210; // Zugmitte am Perron
@@ -28,7 +29,7 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
   const bus = {
     s: STOPS[0].s, d: LANE, rear: LANE, v: 0, psi: 0, steer: 0, sway: 0,
     gas: 0, brake: 0, accel: 0, lateral: 0,
-    dirt: 0, coffee: 1, slosh: 0, sloshV: 0, doors: 0, braking: false, offroad: false,
+    dirt: 0, coffee: 1, spill: 0, slosh: 0, sloshV: 0, doors: 0, braking: false, offroad: false,
   };
   const stats = {
     brakes: 0, curves: 0, offroad: 0, hits: 0, missed: 0, left: 0, overshoot: 0, runnerLeft: 0,
@@ -49,7 +50,8 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
 
   const minutes = () => state.time / SECONDS_PER_MINUTE;
   const timers = { harsh: 0, curve: 0, coolHarsh: 0, coolCurve: 0, coolOff: 0, off: 0, press: 0, step: 0, hands: 0, idle: 0, car: 5, horn: -99, arrived: 0, arrivedAt: 0 };
-  let cleaners = false;
+  let mustClean = false; // nach einem Platsch: am nächsten Halt putzen
+  let driver = null; // der Chauffeur, solange er draussen ist
   let gasWasFree = false;
   let approachHarsh = false;
   let lastCow = -99;
@@ -114,13 +116,39 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
           if (p.next) [p.toS, p.toD, p.next] = [...p.next, null];
           else remove(state.people, p);
         }
-      } else if (p.role === 'worker') {
-        const target = p.back ? [bus.s - BUS_HALF + 0.6, 4.9] : [bus.s + 0.4, 4.9];
-        if (state.phase !== 'stop') {
-          p.role = 'leave';
-          p.toS = p.s;
-          p.toD = 13;
-        } else if (walkTo(p, ...target, 1.9, dt)) p.back = !p.back;
+      }
+    }
+  }
+
+  // Der Chauffeur steigt vorne aus, rennt ums Heck, putzt und rennt zurück.
+  function updateDriver(dt) {
+    if (!driver) return;
+    const p = driver;
+    const side = bus.d + 2.1;
+    const tail = bus.s - BUS_HALF - 1.05;
+    const ways = {
+      out: [[bus.s + DOOR, side], [tail, side], [tail, bus.d + 0.6]],
+      back: [[tail, side], [bus.s + DOOR, side], [bus.s + DOOR, bus.d + 0.4]],
+    };
+    if (p.job === 'scrub') {
+      p.time += dt;
+      p.d = bus.d + 0.6 * Math.cos(p.time * 2.6);
+      p.face = 0;
+      p.phase += dt * 9;
+      p.walk = 0.3;
+      bus.dirt = Math.max(0, bus.dirt - dt * 0.42);
+      if (bus.dirt === 0) {
+        p.job = 'back';
+        p.leg = 0;
+        emit('cleaned');
+      }
+    } else if (walkTo(p, ...ways[p.job][p.leg], 7, dt) && ++p.leg === 3) {
+      if (p.job === 'out') {
+        p.job = 'scrub';
+        emit('scrub');
+      } else {
+        remove(state.people, p);
+        driver = null;
       }
     }
   }
@@ -267,8 +295,8 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
 
   // --- Ereignisse unterwegs ----------------------------------------------
   function jolt(amount) {
-    bus.coffee = Math.max(0, bus.coffee - amount);
-    bus.sloshV += 3;
+    bus.spill = Math.min(bus.coffee, bus.spill + amount);
+    bus.sloshV += bus.slosh < 0 ? -3 : 3;
     approachHarsh = true;
   }
   /** Was der Kundendienst nicht wissen kann, die Person am Steuer aber schon. */
@@ -309,8 +337,12 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
       jolt(0.1);
       emit('offroad', context());
     }
+    // Was überschwappt, läuft in einem Schwall aus.
+    const gone = Math.min(bus.spill, dt * 0.5);
+    bus.spill -= gone;
+    bus.coffee = Math.max(0, bus.coffee - gone);
     // Der Kafi ist ein gedämpftes Pendel.
-    const push = clamp(bus.sway * 0.075 + bus.accel * 0.05, -0.6, 0.6);
+    const push = clamp(bus.sway * 0.06 + bus.accel * 0.05, -0.6, 0.6);
     bus.sloshV += ((push - bus.slosh) * 46 - bus.sloshV * 5) * dt;
     bus.slosh = clamp(bus.slosh + bus.sloshV * dt, -0.75, 0.75);
   }
@@ -323,7 +355,7 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
         if (bus.v <= DRY_SPEED) continue; // langsam durch: nichts passiert
         bus.dirt = Math.min(1, Math.max(0.65, bus.dirt + 0.35));
         stats.splashes++;
-        cleaners = true; // ab jetzt steht am nächsten Halt das Reinigungsteam
+        mustClean = true;
         emit('splash');
       }
     }
@@ -354,7 +386,7 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
     timers.step -= dt;
     const people = state.people.filter((p) => p.stop === stop.id);
     if (!input.gas) gasWasFree = true;
-    timers.press = input.gas && gasWasFree ? timers.press + dt : 0;
+    timers.press = input.gas && gasWasFree && !driver ? timers.press + dt : 0; // ohne Chauffeur fährt nichts
 
     if (state.stopPhase === 'opening') {
       bus.doors = approach(bus.doors, 1, dt * 1.8);
@@ -362,6 +394,11 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
         state.stopPhase = 'boarding';
         timers.step = 0;
         emit('doorsOpen', { stop });
+        if (mustClean && !last) {
+          mustClean = false;
+          driver = addPerson({ role: 'driver', driver: true, s: bus.s + DOOR, d: bus.d + 0.4, job: 'out', leg: 0, time: 0 });
+          emit('driverOut');
+        }
       }
     } else if (state.stopPhase === 'boarding') {
       if (stop.toLeave > 0) {
@@ -398,7 +435,7 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
         state.stopPhase = 'ready';
         emit('waited', { stop: stop.name });
       } else if (timers.press > 0.25) leave(stop, people);
-    } else if (state.stopPhase === 'ready' && input.gas) leave(stop, []);
+    } else if (state.stopPhase === 'ready' && input.gas && !driver) leave(stop, []);
     else if (state.stopPhase === 'closing') {
       bus.doors = approach(bus.doors, 0, dt * 2.6);
       if (bus.doors === 0) {
@@ -423,11 +460,6 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
     if (gap < -12 && stop.id !== 'bahnhof') {
       stats.overshoot++;
       emit('overshoot', { stop: stop.name });
-    }
-    if (cleaners && stop.id !== 'bahnhof') {
-      cleaners = false;
-      addPerson({ role: 'worker', worker: true, s: bus.s - 8, d: 8 });
-      emit('cleaners');
     }
     emit('arrive', { stop });
   }
@@ -500,21 +532,19 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
     const steer = (input.right ? 1 : 0) - (input.left ? 1 : 0);
     bus.steer = approach(bus.steer, steer, dt * 8);
     bus.lateral = -road.kappa * bus.v * bus.v; // zieht nach aussen
-    // In einer Kurve gehört das Einlenken dazu: Mitlenken führt in die eigene
-    // Spur und hält sie dort. Gegenlenken wirkt voll.
+    // Jede Kurve trägt den Bus nach aussen, je enger und schneller, desto mehr.
+    // Mitlenken zieht ihn zurück, am inneren Rand der Spur nur noch halb so stark.
     const bend = clamp(road.kappa * 45, -1, 1);
     const inside = Math.sign(bend) * (bus.d - LANE);
-    const along = bus.steer * bend > 0 ? bend * 0.95 * Math.abs(bus.steer) * clamp(1 + inside / 0.9, 0, 1) : 0;
-    let angle = (bus.steer - along) * Math.min(MAX_ANGLE, SIDEWAYS / Math.max(bus.v, 1));
+    const grip = bus.steer * bend > 0 ? 1 - 0.6 * Math.min(1, Math.abs(bend) * 3) * clamp(inside / 0.8, 0, 1) : 1;
+    const pull = bend * DRIFT * Math.min(1.2, (bus.v / 9) ** 2);
+    let aside = (bus.steer * SIDEWAYS - pull) * grip;
     timers.hands = steer ? 0 : timers.hands + dt;
-    if (!steer) {
-      // Wer in der Kurve nicht lenkt, driftet nach aussen, aber nur bei Tempo.
-      angle -= bend * 0.035 * Math.min(1, (bus.v / 10) ** 2);
-      // In der eigenen Spur bleibt der Bus, wo man ihn hinlenkt. Erst knapp
-      // daneben führt er nach einem Moment von selbst zurück.
-      const offset = clamp(bus.d, LANE - 0.8, LANE + 0.8) - bus.d;
-      if (Math.abs(offset) < 0.9) angle += (clamp(offset, -1, 1) * 0.6 * clamp(timers.hands - 0.8, 0, 1)) / Math.max(bus.v, 3);
-    }
+    // Auf gerader Strasse bleibt der Bus, wo man ihn hinlenkt. Erst knapp neben
+    // der eigenen Spur führt er nach einem Moment von selbst zurück.
+    const offset = clamp(bus.d, LANE - 0.8, LANE + 0.8) - bus.d;
+    if (!steer && Math.abs(offset) < 0.9) aside += offset * 0.6 * clamp(timers.hands - 0.8, 0, 1) * Math.max(0, 1 - Math.abs(bend) * 6);
+    let angle = clamp(aside / Math.max(bus.v, 1), -MAX_ANGLE, MAX_ANGLE);
     // Zu schnell in der Kurve schiebt es ihn nach aussen.
     angle += Math.sign(bus.lateral) * Math.min(0.2, Math.max(0, Math.abs(bus.lateral) - 3.2) * 0.03);
     // Am Strassenrand richtet sich der Bus auf, statt schräg am Rand zu schleifen.
@@ -575,14 +605,11 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
     updateMud();
     updateStops(dt, input);
     updatePeople(dt);
+    updateDriver(dt);
     updateCows(dt);
     updateTraffic(dt);
     updateTrain(dt);
     updateIdle(dt);
-    if (bus.dirt > 0 && state.phase === 'stop' && state.people.some((p) => p.role === 'worker')) {
-      bus.dirt = Math.max(0, bus.dirt - dt * 0.28);
-      if (bus.dirt === 0) emit('cleaned');
-    }
     if (state.phase === 'arrived') {
       timers.arrived += dt;
       if (timers.arrived > 11) {

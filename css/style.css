@@ -97,10 +97,11 @@ body[data-screen='start'] :is(.desk, .hud, .controls, .mute) { display: none; }
 .kafi__foam { fill: #c98d56; }
 .kafi__rim { fill: none; stroke: var(--cream); stroke-width: 4; stroke-linejoin: round; }
 .kafi__saucer { fill: var(--cream); }
+.kafi__puddle { fill: #7a4a2a; }
 .kafi.is-low .kafi__rim { stroke: #ffb3a2; }
 .kafi__drops circle { fill: #4a2816; opacity: 0; }
 .kafi__drops.is-flying circle { animation: drop .7s ease-in; }
-.kafi__drops circle:nth-child(2) { animation-delay: .06s !important; }
+.kafi__drops circle:nth-child(even) { animation-delay: .06s !important; }
 @keyframes drop { 0% { opacity: 1; transform: translateY(14px); } 35% { opacity: 1; transform: translateY(-14px); } 100% { opacity: 0; transform: translateY(60px); } }
 
 .mute { position: absolute; top: 16px; right: 16px; width: 44px; height: 44px; border-radius: 50%; background: rgb(20 35 31 / .72); color: var(--cream); display: grid; place-items: center; z-index: 4; }

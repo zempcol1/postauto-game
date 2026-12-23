@@ -137,6 +137,9 @@ export function createAudio() {
     },
     spill: () => hiss(0.1, 0.3, { from: 900, to: 300, volume: 0.3, q: 2 }),
     splash: () => hiss(0, 0.4, { from: 700, to: 180, volume: 0.5, q: 0.8 }),
+    scrub: () => {
+      for (let i = 0; i < 9; i++) hiss(i * 0.21, 0.15, i % 2 ? { from: 1500, to: 2600, volume: 0.13 } : { from: 2600, to: 1500, volume: 0.13 });
+    },
     bump: () => {
       tone(110, 0, 0.3, { type: 'square', slide: 40, volume: 0.35, cutoff: 500 });
       hiss(0, 0.25, { from: 1200, to: 300, volume: 0.4 });

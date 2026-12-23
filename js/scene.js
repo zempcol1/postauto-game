@@ -228,12 +228,13 @@ export function createScene(canvas, { quality }) {
 
     for (const p of state.people) {
       const seed = p.seed % 14;
-      const person = use(`p${p.id}`, `person-${p.worker ? 'w' : p.child ? 'c' : 'a'}${seed}`, () => models.createPerson({ seed, child: p.child, worker: p.worker }));
+      const person = use(`p${p.id}`, `person-${p.driver ? 'd' : p.child ? 'c' : 'a'}${seed}`, () => models.createPerson({ seed, child: p.child, driver: p.driver }));
       const hop = p.jump ? Math.abs(Math.sin(clock * 7 + p.id)) * 0.35 : 0;
       const step = p.s > RAIL.platform[0] ? Math.max(0, Math.min(1, (p.d - 16.2) * 2)) * PLATFORM_TOP : 0;
       put(person.group, p.s, p.d, p.face, hop + step);
       person.walk(p.phase, p.walk);
-      person.wave(p.wave || (p.jump ? 1 : 0), clock + p.id);
+      if (p.driver) person.scrub(p.job === 'scrub', clock);
+      else person.wave(p.wave || (p.jump ? 1 : 0), clock + p.id);
     }
     (mode === 'intro' ? POSTER.cows : state.cows).forEach((cow, i) => {
       const model = use(`cow${i}`, `cow${cow.seed}`, () => models.createCow(cow.seed));
