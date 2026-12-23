@@ -4,8 +4,6 @@
 //   {{Signal}}    Worte, an denen die Stimmung erkannt wird
 //   %stop% %n%    werden mit dem Zusammenhang gefüllt
 
-export const CHANNELS = ['Kontaktformular', 'App', 'E-Mail', 'Postkarte', 'Telefonnotiz'];
-
 const DRIVER = 'Du';
 const AUTO = 'Automatische Antwort';
 
@@ -318,7 +316,7 @@ export const SENTIMENT = { lob: 'positiv', anregung: 'neutral', beschwerde: 'neg
 /** Satz unter dem Brief, je nach Station. */
 export const CAPTIONS = {
   eingang: () => 'Eine neue Meldung kommt an.',
-  stimmung: (c) => `Die KI liest den Ton: ${SENTIMENT[c.kind]}.`,
+  stimmung: (c) => `Der Ton ist ${SENTIMENT[c.kind]}.`,
   thema: (c) => `Worum geht es? ${c.topic}.`,
   weiche: (c) => c.reason,
   kurz: (c) => `Abkürzung: ${c.target}.`,

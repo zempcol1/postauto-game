@@ -1,6 +1,6 @@
 // Der Kundendienst: nimmt Meldungen entgegen und führt sie Schritt für Schritt
 // durch den Ablauf. Reine Logik, die Anzeige steckt in ui/deskView.js.
-import { TYPES, CHANNELS, CAPTIONS, parseText, fill } from './messages.js';
+import { TYPES, CAPTIONS, parseText, fill } from './messages.js';
 
 // Sekunden pro Station. Bei Stau wird schneller sortiert.
 const STAGE_TIME = { eingang: 2.6, stimmung: 2.4, thema: 1.8, weiche: 2.6, kurz: 2.2, fahrer: 2.4, erledigt: 1.6 };
@@ -50,10 +50,8 @@ export function createDesk({ random = Math.random, onDone = () => {} } = {}) {
       ctx,
       kind: def.kind,
       topic: def.topic,
-      channel: CHANNELS[Math.floor(random() * CHANNELS.length)],
       parts,
       text: parts.map((p) => p.text).join(''),
-      confidence: 0.84 + random() * 0.14,
       outcome: '',
       verdict: null,
       ...def.route({ nth: seen[type], asked }),
