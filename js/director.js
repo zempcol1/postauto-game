@@ -7,20 +7,18 @@ import { createReport } from './report.js';
 // Diese Ereignisse werden eins zu eins zu einer Meldung.
 const DIRECT = new Set([
   'brake', 'curve', 'offroad', 'cowHit', 'crash', 'tractorHit', 'missed', 'left', 'runnerLeft',
-  'overshoot', 'horn', 'idle', 'kids', 'cowWait', 'waited',
+  'overshoot', 'splash', 'horn', 'idle', 'kids', 'cowWait', 'waited',
 ]);
 // Anregungen kommen unabhängig von der Fahrweise.
 const IDEAS_AT = [60, 1010];
 
 export function createRound({ random = Math.random, onEvent = () => {} } = {}) {
   let praiseTurn = random() < 0.5;
-  let cleaningOrdered = false;
   let ideas = 0;
 
   const desk = createDesk({
     random,
     onDone: (entry) => {
-      if (entry.type === 'dirty') sim.sendCleaners();
       onEvent('caseDone', entry);
     },
   });
@@ -28,23 +26,15 @@ export function createRound({ random = Math.random, onEvent = () => {} } = {}) {
     random,
     emit: (name, data = {}) => {
       if (DIRECT.has(name)) desk.post(name, data);
-      if (name === 'cleaners') cleaningOrdered = false;
       if (name === 'depart') afterStop(data);
       if (name === 'terminus') afterTerminus(data);
       onEvent(name, data);
     },
   });
 
-  function complain(dirt) {
-    if (dirt < 0.5 || cleaningOrdered) return false;
-    cleaningOrdered = true;
-    desk.post('dirty');
-    return true;
-  }
-
   // Pro Halt höchstens eine Meldung, sonst kommt man mit Lesen nicht nach.
-  function afterStop({ stop, delay, smooth, dirt, complete }) {
-    if (!complete || complain(dirt)) return;
+  function afterStop({ stop, delay, smooth, complete }) {
+    if (!complete) return;
     if (delay > 1) return void desk.post('late', { stop, minutes: Math.round(delay) });
     if (desk.state.queue > 1) return;
     const punctual = delay < 0.6;
@@ -55,8 +45,7 @@ export function createRound({ random = Math.random, onEvent = () => {} } = {}) {
 
   function afterTerminus({ caught, dirt, ...context }) {
     desk.post(caught ? 'trainCaught' : 'trainMissed', context);
-    if (dirt < 0.15) desk.post('clean');
-    else complain(dirt);
+    if (dirt < 0.15 && !sim.state.stats.splashes) desk.post('clean');
   }
 
   function update(dt, input) {

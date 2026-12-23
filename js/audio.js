@@ -59,7 +59,7 @@ export function createAudio() {
     const hum = silent();
     const base = osc('triangle', 58);
     const upper = osc('sine', 116);
-    base.connect(node('lowpass', 210)).connect(hum);
+    base.connect(node('lowpass', 420)).connect(hum);
     upper.connect(hum);
 
     // Nageln: Rauschen, das im Takt der Zündungen an- und abschwillt.
@@ -175,7 +175,7 @@ export function createAudio() {
       set(engine.pulse.frequency, 29 * rpm);
       set(engine.gear.frequency, 230 + speed * 26);
       set(engine.hum.gain, 0.1 + gas * 0.05);
-      set(engine.clatter.gain, 0.035 + gas * 0.03);
+      set(engine.clatter.gain, 0.1 + gas * 0.07);
       set(engine.whine.gain, 0.012 * ratio);
       set(engine.tyres.gain, 0.16 * ratio * ratio);
     },

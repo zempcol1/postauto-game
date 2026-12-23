@@ -189,7 +189,7 @@ export const TRACTOR = { from: 1500, to: 1690 };
 export const RAIL = { from: 1850, d: 22, platform: [2150, 2270] };
 // Kuhfladen und Matsch in der eigenen Spur. Ausweichen muss niemand: Wer
 // langsam durchfährt, bleibt sauber.
-export const MUD = [{ s: 230, d: 2.1 }, { s: 605, d: 2.1 }, { s: 1235, d: 2.1 }, { s: 1900, d: 2.1 }];
+export const MUD = [{ s: 230, d: 2.1 }, { s: 605, d: 2.1 }, { s: 1235, d: 2.1 }];
 // Häusergruppen: Bereich entlang der Strecke, in dem Chalets stehen.
 export const VILLAGES = [
   { from: -40, to: 130, density: 1, church: 95 },
