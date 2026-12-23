@@ -18,6 +18,9 @@ const FIELD = {
   school: [0, 806, 500, 90],
   town: [508, 806, 500, 140],
   station: [0, 900, 500, 100],
+  lettering: [0, 318, 1000, 110],
+  trackOne: [0, 436, 440, 88],
+  trackTwo: [448, 436, 440, 88],
 };
 STOPS.forEach((stop, i) => { FIELD[stop.id] = [(i % 2) * 512, Math.floor(i / 2) * 104, 508, 100]; });
 
@@ -124,7 +127,16 @@ function drawSheet(ctx) {
   text(ctx, 'Unterchäswil', town[0] + town[2] / 2, town[1] + 74, 450, 74, COLOR.ink);
   const station = FIELD.station;
   board(ctx, ...station, '#24506e');
-  text(ctx, 'Unterchäswil', station[0] + station[2] / 2, station[1] + 54, 450, 64, '#ffffff');
+  text(ctx, 'Hauptbahnhof', station[0] + station[2] / 2, station[1] + 54, 450, 64, '#ffffff');
+  // Die grossen Buchstaben an der Bahnhofsfassade.
+  const [lx, ly, lw, lh] = FIELD.lettering;
+  board(ctx, lx, ly, lw, lh, '#24506e');
+  text(ctx, 'Hauptbahnhof', lx + lw / 2, ly + lh / 2 + 5, lw - 60, 112, '#ffffff', 800);
+  for (const [name, label] of [['trackOne', 'Gleis 1  S-Bahn'], ['trackTwo', 'Gleis 2']]) {
+    const [x, y, w, h] = FIELD[name];
+    board(ctx, x, y, w, h, '#24506e');
+    text(ctx, label, x + w / 2, y + h / 2 + 3, w - 40, 54, '#ffffff');
+  }
 }
 
 /** Zeichnet in ein 200er-Feld mit dem Ursprung in der Mitte. */

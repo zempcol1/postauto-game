@@ -8,6 +8,7 @@ import { RAIL_FLAT, createTerrain } from './world/terrain.js';
 import { createSigns } from './world/signs.js';
 import { buildRoad } from './world/road.js';
 import { buildRailway } from './world/rail.js';
+import { buildStation } from './world/station.js';
 import { buildVillages } from './world/houses.js';
 import { plantTrees, scatterRocks } from './world/nature.js';
 
@@ -37,6 +38,7 @@ export function createWorld({ quality = 'high' } = {}) {
 
   buildRoad(ctx);
   const wires = buildRailway(ctx);
+  buildStation(ctx);
   buildVillages(ctx);
   const trees = plantTrees(ctx);
   scatterRocks(ctx);

@@ -119,6 +119,7 @@ function buildRoadSigns({ signs }) {
     }
   }
   for (const cow of COWS) signs.post('cow', cow.s - 62, 6.3, 2.4, 1.3, 1.3, { back: 'triangle' });
+  signs.post('station', 1932, 7.6, 2.2, 3.6, 0.72, { poles: [-1.3, 1.3] });
   signs.post('town', 1664, 7.2, 2.1, 3, 0.84, { poles: [-1.1, 1.1] });
 }
 
@@ -215,7 +216,9 @@ function buildStop({ sections, signs }, stop) {
 
   // Wartefläche neben der Fahrbahn, bis unter das Häuschen.
   ground.strip(s - 12, s + 14, STEP, [ROAD_HALF + 0.05, 0.015], [4.75, 0.015], '#efe9da');
-  ground.strip(s - 12, s + 14, STEP, [4.75, 0.012], [10.9, 0.012], '#b8ad9c');
+  // Beim Hauptbahnhof liegt dort schon der Vorplatz.
+  const terminus = stop === STOPS.at(-1);
+  if (!terminus) ground.strip(s - 12, s + 14, STEP, [4.75, 0.012], [10.9, 0.012], '#b8ad9c');
 
   // Gelbe Zickzacklinie mit BUS auf der rechten Spur.
   const zigzag = (from, to) => {
@@ -235,6 +238,8 @@ function buildStop({ sections, signs }, stop) {
   signs.face(stop.id, 4.2, 0.83, frame(s - 1.8, 8.5, 3.15, -Math.PI / 2));
   sections.solid(s).add(box(4.32, 0.95, 0.08, '#e9e4d8', 0, 0, -0.05), frame(s - 1.8, 8.5, 3.15, -Math.PI / 2));
   // Grosse Namenstafel mit H-Schild für den ankommenden Bus.
-  signs.post(stop.id, s + 9.5, 7.7, 3.15, 4.5, 0.89, { poles: [-1.9, 1.9] });
-  signs.post('stop', s + 9.5, 5.8, 4.12, 0.95, 0.95);
+  // Am Hauptbahnhof steht sie weiter vorn, dort laufen die Leute zum Perron.
+  const board = s + (terminus ? 20 : 9.5);
+  signs.post(stop.id, board, 7.7, 3.15, 4.5, 0.89, { poles: [-1.9, 1.9] });
+  signs.post('stop', board, 5.8, 4.12, 0.95, 0.95);
 }

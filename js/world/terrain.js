@@ -128,7 +128,10 @@ export function createTerrain({ material }) {
     side[i] = d;
 
     // Rechts der Strasse braucht die Bahn einen breiteren ebenen Streifen.
-    const wide = d > 0 ? (RAIL_FLAT - FLAT) * ease(RAIL.from - 70, RAIL.from - 48, s) : 0;
+    // und der Hauptbahnhof einen noch breiteren.
+    const wide = d > 0
+      ? (RAIL_FLAT - FLAT) * ease(RAIL.from - 70, RAIL.from - 48, s) + 13 * ease(2100, 2132, s) * (1 - ease(2292, 2330, s))
+      : 0;
     const away = near - FLAT - wide;
     const H = sumHill / sumW;
     hill[i] = H;
