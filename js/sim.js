@@ -13,7 +13,10 @@ const HARSH = 5; // ab hier schwappt es
 const CURVE_LIMIT = 4.7; // Querbeschleunigung, m/s²
 const EDGE = 4.3; // weiter kommt der Bus nicht zur Seite
 const DOOR = 3.6; // Vordertüre vor der Busmitte
-const AXLE = 2.55; // Hinterachse hinter der Busmitte, um sie dreht der Bus
+const AXLE = 2.55; // Hinterachse hinter der Busmitte
+const PIVOT = 1.4; // so weit hinter der Mitte liegt der Drehpunkt beim Einlenken
+const MAX_ANGLE = 0.42; // stärkster Winkel zur Strasse, nur langsam möglich
+const SIDEWAYS = 2.4; // m/s zur Seite bei vollem Einschlag
 const DRY_SPEED = 8.5; // bis etwa 30 km/h spritzt nichts
 const BUS_HALF = 5.25;
 const TRAIN_STOP = 2210; // Zugmitte am Perron
@@ -211,7 +214,7 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
         car.hit = true;
         stats.hits++;
         bus.v *= 0.25;
-        bus.rear = Math.min(EDGE, bus.rear + 0.5);
+        bus.d = Math.min(EDGE, bus.d + 0.5);
         jolt(0.3);
         emit('crash', context());
       }
@@ -491,29 +494,39 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
     const real = dt > 0 ? (bus.v - before) / dt : 0;
     bus.accel += (real - bus.accel) * Math.min(1, dt * 14);
 
-    // Lenken: psi ist der Winkel des Busses zur Strasse. Der Bus fährt immer
-    // dorthin, wo er hinzeigt, und dreht wie ein echter um die Hinterachse.
+    // Lenken: psi ist der Winkel des Busses zur Strasse. Je langsamer der Bus
+    // fährt, desto stärker lenkt er ein. Seitwärts ist er dadurch immer etwa
+    // gleich schnell und hat langsam viel mehr Zeit zum Ausweichen.
     const steer = (input.right ? 1 : 0) - (input.left ? 1 : 0);
     bus.steer = approach(bus.steer, steer, dt * 8);
     bus.lateral = -road.kappa * bus.v * bus.v; // zieht nach aussen
-    // In einer Kurve gehört das Einlenken dazu: Mitlenken hält die Spur, nicht
-    // lenken trägt den Bus langsam nach aussen, Gegenlenken wirkt voll.
-    const bend = clamp(road.kappa * 45, -1, 1) * Math.min(1, bus.v / 6);
-    const along = bus.steer * Math.sign(bend) > 0 ? bend * 0.95 * Math.abs(bus.steer) : 0;
-    let angle = (bus.steer - along) * Math.min(0.24, 3 / Math.max(bus.v, 1));
+    // In einer Kurve gehört das Einlenken dazu: Mitlenken führt in die eigene
+    // Spur und hält sie dort. Gegenlenken wirkt voll.
+    const bend = clamp(road.kappa * 45, -1, 1);
+    const inside = Math.sign(bend) * (bus.d - LANE);
+    const along = bus.steer * bend > 0 ? bend * 0.95 * Math.abs(bus.steer) * clamp(1 + inside / 0.9, 0, 1) : 0;
+    let angle = (bus.steer - along) * Math.min(MAX_ANGLE, SIDEWAYS / Math.max(bus.v, 1));
     timers.hands = steer ? 0 : timers.hands + dt;
-    if (!steer) angle -= bend * 0.035;
-    // Wer länger nicht lenkt, wird sanft in die eigene Spur zurückgeführt.
-    if (timers.hands > 0.8 && Math.abs(bus.d - LANE) < 1.6) angle += clamp((LANE - bus.d) * 0.05, -0.05, 0.05);
+    if (!steer) {
+      // Wer in der Kurve nicht lenkt, driftet nach aussen, aber nur bei Tempo.
+      angle -= bend * 0.035 * Math.min(1, (bus.v / 10) ** 2);
+      // In der eigenen Spur bleibt der Bus, wo man ihn hinlenkt. Erst knapp
+      // daneben führt er nach einem Moment von selbst zurück.
+      const offset = clamp(bus.d, LANE - 0.8, LANE + 0.8) - bus.d;
+      if (Math.abs(offset) < 0.9) angle += (clamp(offset, -1, 1) * 0.6 * clamp(timers.hands - 0.8, 0, 1)) / Math.max(bus.v, 3);
+    }
     // Zu schnell in der Kurve schiebt es ihn nach aussen.
     angle += Math.sign(bus.lateral) * Math.min(0.2, Math.max(0, Math.abs(bus.lateral) - 3.2) * 0.03);
     // Am Strassenrand richtet sich der Bus auf, statt schräg am Rand zu schleifen.
     const room = angle > 0 ? EDGE - bus.d : bus.d + EDGE;
     angle *= clamp(room / 1.3, 0, 1);
-    const turn = (angle - bus.psi) * Math.min(1, dt * Math.min(11, bus.v * 1.8));
+    const turn = (angle - bus.psi) * Math.min(1, dt * Math.min(11, 3 + bus.v * 1.6) * Math.min(1, bus.v));
+    // Beim Einlenken zieht die Nase voraus. Beim Geradestellen folgt das Heck,
+    // sonst würde der Bus nach jedem Antippen wieder zurückpendeln.
+    const leads = turn * bus.psi >= 0 ? PIVOT * turn : 0;
     bus.psi += turn;
-    bus.rear = clamp(bus.rear + Math.sin(bus.psi) * bus.v * dt, -EDGE, EDGE);
-    bus.d = clamp(bus.rear + Math.sin(bus.psi) * AXLE, -EDGE, EDGE);
+    bus.d = clamp(bus.d + Math.sin(bus.psi) * bus.v * dt + leads, -EDGE, EDGE);
+    bus.rear = bus.d - Math.sin(bus.psi) * AXLE;
     if (Math.abs(bus.d) === EDGE) bus.v *= 1 - 0.5 * dt;
     // Was man im Bus spürt: Kurve und Lenkbewegung zusammen.
     const swerve = dt > 0 ? clamp((-turn / dt) * bus.v, -3.5, 3.5) : 0;
