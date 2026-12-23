@@ -21,33 +21,64 @@ export function createAudio() {
     const data = noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
 
-    // Motor: zwei verstimmte Sägezähne durch einen Tiefpass, dazu Fahrtwind.
-    const gain = ctx.createGain();
-    gain.gain.value = 0;
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.value = 220;
-    filter.connect(gain).connect(master);
-    const voices = [1, 1.51].map((ratio) => {
-      const osc = ctx.createOscillator();
-      osc.type = 'sawtooth';
-      osc.frequency.value = 40 * ratio;
-      osc.connect(filter);
-      osc.start();
-      return { osc, ratio };
-    });
-    const windGain = ctx.createGain();
-    windGain.gain.value = 0;
-    const windFilter = ctx.createBiquadFilter();
-    windFilter.type = 'bandpass';
-    windFilter.frequency.value = 500;
-    const wind = ctx.createBufferSource();
-    wind.buffer = noise;
-    wind.loop = true;
-    wind.connect(windFilter).connect(windGain).connect(master);
-    wind.start();
-    engine = { gain, filter, voices, windGain };
+    engine = createEngine();
     return undefined;
+  }
+
+  // Ein Linienbus: gedämpftes, gleichmässiges Brummen, darüber leises Nageln
+  // des Diesels, ein feines Surren vom Getriebe und das Rollen der Reifen.
+  function createEngine() {
+    const node = (type, frequency, q = 0.7) => {
+      const filter = ctx.createBiquadFilter();
+      filter.type = type;
+      filter.frequency.value = frequency;
+      filter.Q.value = q;
+      return filter;
+    };
+    const osc = (type, frequency) => {
+      const o = ctx.createOscillator();
+      o.type = type;
+      o.frequency.value = frequency;
+      o.start();
+      return o;
+    };
+    const silent = () => {
+      const g = ctx.createGain();
+      g.gain.value = 0;
+      g.connect(master);
+      return g;
+    };
+    const hiss = () => {
+      const source = ctx.createBufferSource();
+      source.buffer = noise;
+      source.loop = true;
+      source.start();
+      return source;
+    };
+
+    const hum = silent();
+    const base = osc('triangle', 58);
+    const upper = osc('sine', 116);
+    base.connect(node('lowpass', 210)).connect(hum);
+    upper.connect(hum);
+
+    // Nageln: Rauschen, das im Takt der Zündungen an- und abschwillt.
+    const clatter = silent();
+    const beat = ctx.createGain();
+    beat.gain.value = 0.5;
+    const pulse = osc('sine', 29);
+    const depth = ctx.createGain();
+    depth.gain.value = 0.45;
+    pulse.connect(depth).connect(beat.gain);
+    hiss().connect(node('bandpass', 620, 0.9)).connect(beat).connect(clatter);
+
+    const whine = silent();
+    const gear = osc('sine', 240);
+    gear.connect(whine);
+
+    const tyres = silent();
+    hiss().connect(node('lowpass', 380)).connect(tyres);
+    return { base, upper, pulse, gear, hum, clatter, whine, tyres };
   }
 
   function tone(freq, at, length, { type = 'sine', volume = 0.2, slide = freq, attack = 0.012, cutoff = 6000 } = {}) {
@@ -110,7 +141,11 @@ export function createAudio() {
       tone(110, 0, 0.3, { type: 'square', slide: 40, volume: 0.35, cutoff: 500 });
       hiss(0, 0.25, { from: 1200, to: 300, volume: 0.4 });
     },
-    doors: () => hiss(0, 0.5, { from: 3500, to: 1800, volume: 0.12, q: 0.7 }),
+    // Druckluft: kurzes Zischen, dann die Türen.
+    doors: () => {
+      hiss(0, 0.28, { from: 5200, to: 3800, volume: 0.16, q: 0.6 });
+      hiss(0.35, 0.5, { from: 2600, to: 1500, volume: 0.09, q: 0.7 });
+    },
     chime: () => [[660, 0], [880, 0.16]].forEach(([f, t]) => tone(f, t, 0.4, { volume: 0.12 })),
     stampGood: () => {
       tone(150, 0, 0.09, { type: 'square', slide: 70, volume: 0.2, cutoff: 700 });
@@ -131,17 +166,22 @@ export function createAudio() {
     engine(speed, gas) {
       if (!ctx) return;
       const t = ctx.currentTime;
-      const gear = speed < 6 ? speed / 6 : speed < 13 ? (speed - 3) / 10 : (speed - 7) / 16;
-      const rpm = 34 + gear * 42 + gas * 5;
-      for (const { osc, ratio } of engine.voices) osc.frequency.setTargetAtTime(rpm * ratio, t, 0.08);
-      engine.filter.frequency.setTargetAtTime(170 + gas * 160 + speed * 8, t, 0.1);
-      engine.gain.gain.setTargetAtTime(0.1 + gas * 0.07, t, 0.1);
-      engine.windGain.gain.setTargetAtTime((speed / 23) ** 2 * 0.06, t, 0.2);
+      const set = (param, value, time = 0.25) => param.setTargetAtTime(value, t, time);
+      const ratio = Math.min(1, speed / 17);
+      // Automatikgetriebe: die Drehzahl ändert sich nur wenig und weich.
+      const rpm = 1 + gas * 0.28 + ratio * 0.22;
+      set(engine.base.frequency, 58 * rpm);
+      set(engine.upper.frequency, 116 * rpm);
+      set(engine.pulse.frequency, 29 * rpm);
+      set(engine.gear.frequency, 230 + speed * 26);
+      set(engine.hum.gain, 0.1 + gas * 0.05);
+      set(engine.clatter.gain, 0.035 + gas * 0.03);
+      set(engine.whine.gain, 0.012 * ratio);
+      set(engine.tyres.gain, 0.16 * ratio * ratio);
     },
     quiet() {
       if (!ctx) return;
-      engine.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.2);
-      engine.windGain.gain.setTargetAtTime(0, ctx.currentTime, 0.2);
+      for (const part of [engine.hum, engine.clatter, engine.whine, engine.tyres]) part.gain.setTargetAtTime(0, ctx.currentTime, 0.2);
     },
     get muted() {
       return muted;
