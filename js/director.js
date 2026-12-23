@@ -10,7 +10,7 @@ const DIRECT = new Set([
   'overshoot', 'horn', 'idle', 'kids', 'cowWait', 'waited',
 ]);
 // Anregungen kommen unabhängig von der Fahrweise.
-const IDEAS_AT = [40, 1010];
+const IDEAS_AT = [60, 1010];
 
 export function createRound({ random = Math.random, onEvent = () => {} } = {}) {
   let praiseTurn = random() < 0.5;
@@ -42,14 +42,12 @@ export function createRound({ random = Math.random, onEvent = () => {} } = {}) {
     return true;
   }
 
-  // Pro Halt höchstens eine Beschwerde und ein Lob, sonst wird es zu viel.
-  function afterStop({ stop, delay, ahead, smooth, dirt, complete }) {
-    if (!complain(dirt)) {
-      if (delay > 1) desk.post('late', { stop, minutes: Math.round(delay) });
-      else if (ahead > 0.9) desk.post('early', { stop });
-    }
-    if (!complete) return;
-    const punctual = Math.abs(delay) < 0.6;
+  // Pro Halt höchstens eine Meldung, sonst kommt man mit Lesen nicht nach.
+  function afterStop({ stop, delay, smooth, dirt, complete }) {
+    if (!complete || complain(dirt)) return;
+    if (delay > 1) return void desk.post('late', { stop, minutes: Math.round(delay) });
+    if (desk.state.queue > 1) return;
+    const punctual = delay < 0.6;
     if (smooth && (praiseTurn || !punctual)) desk.post('smooth', { stop });
     else if (punctual) desk.post('onTime', { stop });
     praiseTurn = !praiseTurn;
@@ -75,7 +73,6 @@ export function createRound({ random = Math.random, onEvent = () => {} } = {}) {
       stats: sim.state.stats,
       coffee: sim.state.bus.coffee,
       cases: desk.cases,
-      counts: desk.state.counts,
     });
 
   return { sim, desk, update, report };

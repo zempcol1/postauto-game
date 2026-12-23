@@ -176,10 +176,10 @@ export function createScene(canvas, { quality }) {
     } else {
       // Hoch genug, um über den Bus auf Kühe zu sehen, in der Galerie unter dem Dach.
       const roofed = b.s > GALLERY.from - 25 && b.s < GALLERY.to + 25;
-      goal = { back: 13 + b.v * 0.06, side: b.d * 0.82, up: roofed ? 5.4 : 6.5, ahead: 12, aside: b.d * 0.6 + 0.2, height: 1.4 };
+      goal = { back: 13 + b.v * 0.06, side: b.rear * 0.85, up: roofed ? 5.4 : 6.5, ahead: 12, aside: b.d * 0.6 + 0.2, height: 1.4 };
     }
     if (!camera_ || (mode === 'intro') !== camera_.intro) camera_ = { ...goal, shake: 0, intro: mode === 'intro' };
-    for (const k of Object.keys(goal)) camera_[k] = damp(camera_[k], goal[k], k === 'side' || k === 'aside' ? 3.2 : 2, dt);
+    for (const k of Object.keys(goal)) camera_[k] = damp(camera_[k], goal[k], k === 'side' || k === 'aside' ? 6 : 2, dt);
     camera_.shake = damp(camera_.shake, b.offroad ? 0.12 : 0, 8, dt);
     const c = camera_;
     const eye = place(b.s - c.back, c.side);
@@ -200,11 +200,11 @@ export function createScene(canvas, { quality }) {
     busPose.s = b.s;
     busPose.d = b.d;
 
-    put(bus.group, b.s, b.d, b.psi * 0.9);
+    put(bus.group, b.s, b.d, b.psi);
     tilt(bus.group, b.s);
     bus.roll(moved);
-    bus.setSteer(b.steer * 0.7 + at(b.s).kappa * 12);
-    bus.setLean(b.accel * 0.006, -b.lateral * 0.011 + (b.offroad ? Math.sin(clock * 31) * 0.012 : 0));
+    bus.setSteer(b.steer * 0.8 + at(b.s).kappa * 12);
+    bus.setLean(b.accel * 0.007, -b.sway * 0.013 + (b.offroad ? Math.sin(clock * 31) * 0.012 : 0));
     bus.setBrake(b.braking);
     bus.setDoors(b.doors);
     bus.setDirt(b.dirt);

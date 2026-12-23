@@ -1,18 +1,17 @@
 // Alle Texte und Regeln des Kundendienstes an einem Ort.
 //
 // Markierungen im Meldungstext:
-//   [[Name]]      wird im Eingang geschwärzt
 //   {{Signal}}    Worte, an denen die Stimmung erkannt wird
 //   %stop% %n%    werden mit dem Zusammenhang gefüllt
 
 export const CHANNELS = ['Kontaktformular', 'App', 'E-Mail', 'Postkarte', 'Telefonnotiz'];
 
-const DRIVER = 'Fahrpersonal';
+const DRIVER = 'Du';
 const AUTO = 'Automatische Antwort';
 
 /**
- * Wohin geht eine Meldung? nth: der wievielte Fall dieser Art, open: liegt
- * schon ein gleicher Fall beim Fahrpersonal.
+ * Wohin geht eine Meldung? nth: der wievielte Fall dieser Art, asked: dazu gab
+ * es auf dieser Fahrt schon eine Rückfrage.
  */
 const always = (route, target, reason, outcome) => () => ({ route, target, reason, outcome });
 
@@ -22,20 +21,20 @@ const onlyDriverKnows = () => ({
   reason: 'Was hier passiert ist, weiss nur, wer am Steuer sass.',
 });
 
-const repeatOffence = ({ nth, open }) => {
-  if (open) {
+const repeatOffence = ({ nth, asked }) => {
+  if (asked) {
     return {
       route: 'kurz',
-      target: 'Bestehender Fall',
-      reason: 'Dazu läuft schon eine Rückfrage. Einmal fragen reicht.',
-      outcome: 'Zum offenen Fall gelegt.',
+      target: AUTO,
+      reason: 'Dazu fragen wir dich nur einmal pro Fahrt.',
+      outcome: 'Entschuldigung ist verschickt.',
     };
   }
   if (nth > 1) {
     return {
       route: 'fahrer',
       target: DRIVER,
-      reason: `Schon der ${nth}. Fall dieser Art. Das klären wir mit dir.`,
+      reason: `Schon der ${nth}. Fall dieser Art. Das besprechen wir mit dir.`,
     };
   }
   return {
@@ -66,9 +65,9 @@ export const TYPES = {
     topic: 'Fahrstil',
     route: repeatOffence,
     texts: [
-      'Bei der {{Vollbremsung}} ist mein Kafi {{auf der Hose gelandet}}. Es war die gute Hose. [[Beat Kummer, Sitz 14]]',
-      'Ich stand, dann {{flog ich}}, dann sass ich. Geplant war nur das Letzte. [[Trudi Wenger, Oberchäswil]]',
-      'Meine Einkaufstasche ist beim Bremsen {{ohne mich weitergefahren}}. Die Eier sind {{hinüber}}. [[Margrit Aeschlimann]]',
+      'Bei der {{Vollbremsung}} ist mein Kafi {{auf der Hose gelandet}}. Es war die gute Hose.',
+      'Ich stand, dann {{flog ich}}, dann sass ich. Geplant war nur das Letzte.',
+      'Meine Einkaufstasche ist beim Bremsen {{ohne mich weitergefahren}}. Die Eier sind {{hinüber}}.',
     ],
     prompt: 'Mehrere Fahrgäste melden harte Bremsungen. Was war da los?',
     options: [
@@ -82,14 +81,14 @@ export const TYPES = {
     topic: 'Fahrstil',
     route: repeatOffence,
     texts: [
-      'In der Kurve {{klebte ich am Fenster}}. Aussicht schön, Tempo {{daneben}}. [[Familie Rüegg]]',
-      'Mein Gipfeli ist in der Kurve {{auf die andere Seite gerutscht}}. Dort hat es jemand gegessen. {{Zu schnell!}} [[Urs Lüthi]]',
-      'Kurven sind schön, aber {{bitte nicht so}}. Mir ist jetzt noch {{schlecht}}. [[Corinne F., Klasse 4b]]',
+      'In der Kurve {{klebte ich am Fenster}}. Aussicht schön, Tempo {{daneben}}.',
+      'Mein Gipfeli ist in der Kurve {{auf die andere Seite gerutscht}}. Dort hat es jemand gegessen. {{Zu schnell!}}',
+      'Kurven sind schön, aber {{bitte nicht so}}. Mir ist jetzt noch {{schlecht}}.',
     ],
     prompt: 'Es heisst, du seist zu schnell in die Kurven gefahren. Stimmt das?',
     options: [
       { text: 'Ja, das war zu schnell. Ich nehme es ruhiger.', honest: true },
-      { text: 'Ich war spät dran und wollte den Zug erreichen.', check: 'late', yes: 'Die Verspätung ist belegt. Zu schnell war es trotzdem.', no: 'Laut Betriebsdaten warst du pünktlich.' },
+      { text: 'Ich war spät dran und wollte die S-Bahn erreichen.', check: 'late', yes: 'Die Verspätung ist belegt. Zu schnell war es trotzdem.', no: 'Laut Betriebsdaten warst du pünktlich.' },
       { text: 'Die Kurve war enger als gestern.', no: 'Die Kurve wurde 1961 gebaut und seither nicht bewegt.' },
     ],
   },
@@ -98,8 +97,8 @@ export const TYPES = {
     topic: 'Fahrstil',
     route: repeatOffence,
     texts: [
-      'Seit wann führt die Linie {{durch meine Wiese}}? Das Gras war {{noch nicht gemäht}}. [[Ueli Stucki, Landwirt]]',
-      'Rechts war die Strasse, wir waren {{noch weiter rechts}}. Es hat {{furchtbar gerumpelt}}. [[Heidi Zbinden]]',
+      'Seit wann führt die Linie {{durch meine Wiese}}? Das Gras war {{noch nicht gemäht}}.',
+      'Rechts war die Strasse, wir waren {{noch weiter rechts}}. Es hat {{furchtbar gerumpelt}}.',
     ],
     prompt: 'Der Bus war neben der Fahrbahn. Wie kam es dazu?',
     options: [
@@ -113,7 +112,7 @@ export const TYPES = {
     topic: 'Fahrstil',
     route: onlyDriverKnows,
     texts: [
-      'Ihr Bus hat das Flöckli {{angestupst}}! Es geht ihr gut, aber sie ist {{beleidigt}} und gibt heute {{keine Milch}}. [[Hansueli Gfeller, Landwirt]]',
+      'Ihr Bus hat das Flöckli {{angestupst}}! Es geht ihr gut, aber sie ist {{beleidigt}} und gibt heute {{keine Milch}}.',
     ],
     prompt: 'Flöckli ist unverletzt, aber beleidigt. Was sagst du dazu?',
     options: [
@@ -127,7 +126,7 @@ export const TYPES = {
     topic: 'Fahrstil',
     route: onlyDriverKnows,
     texts: [
-      'Ihr Bus kam mir {{auf meiner Spur}} entgegen. Mein Aussenspiegel {{liegt jetzt im Bach}}. [[Sandra Brunner, BE 48 213]]',
+      'Ihr Bus kam mir {{auf meiner Spur}} entgegen. Mein Aussenspiegel {{liegt jetzt im Bach}}.',
     ],
     prompt: 'Du bist mit einem Auto zusammengestossen. Wie ist das passiert?',
     options: [
@@ -141,7 +140,7 @@ export const TYPES = {
     topic: 'Fahrstil',
     route: onlyDriverKnows,
     texts: [
-      '{{Von hinten angefahren!}} Mein Fass ist {{voll Gülle}}. Das hätte für alle {{anders ausgehen}} können. [[Res Wüthrich]]',
+      '{{Von hinten angefahren!}} Mein Fass ist {{voll Gülle}}. Das hätte für alle {{anders ausgehen}} können.',
     ],
     prompt: 'Du bist auf einen Traktor aufgefahren. Was ist passiert?',
     options: [
@@ -155,8 +154,8 @@ export const TYPES = {
     topic: 'Haltestelle',
     route: onlyDriverKnows,
     texts: [
-      'Ich stand bei «%stop%» und habe {{gewunken}}. Der Bus hat {{nicht einmal gezögert}}. [[Rosmarie Blaser]]',
-      'Bei «%stop%» {{durchgefahren}}! Wir waren zu {{fünft}} und gut sichtbar, ich trage Orange. [[Peter Kohler]]',
+      'Ich stand bei «%stop%» und habe {{gewunken}}. Der Bus hat {{nicht einmal gezögert}}.',
+      'Bei «%stop%» {{durchgefahren}}! Wir waren zu {{fünft}} und gut sichtbar, ich trage Orange.',
     ],
     prompt: 'Du hast bei «%stop%» nicht gehalten. Warum?',
     options: [
@@ -170,7 +169,7 @@ export const TYPES = {
     topic: 'Haltestelle',
     route: onlyDriverKnows,
     texts: [
-      '{{Türe zu, direkt vor meiner Nase.}} Ein Fuss war schon drin, der Rest {{steht noch bei}} «%stop%». [[Kurt Schneider]]',
+      '{{Türe zu, direkt vor meiner Nase.}} Ein Fuss war schon drin, der Rest {{steht noch bei}} «%stop%».',
     ],
     prompt: 'Bei «%stop%» sind Leute stehen geblieben. Was war los?',
     options: [
@@ -184,12 +183,12 @@ export const TYPES = {
     topic: 'Haltestelle',
     route: onlyDriverKnows,
     texts: [
-      'Ich bin {{gerannt}}, ich habe {{gerufen}}, und der Bus {{fuhr einfach los}}. Dabei hasse ich Rennen. [[Noah Baumann, 16]]',
+      'Ich bin {{gerannt}}, ich habe {{gerufen}}, und der Bus {{fuhr einfach los}}. Dabei hasse ich Rennen.',
     ],
     prompt: 'Bei «%stop%» ist noch jemand gerannt. Hast du das gesehen?',
     options: [
       { text: 'Ja. Ich hätte warten können.', honest: true },
-      { text: 'Ich hatte Verspätung, sonst wäre der Zug weg gewesen.', check: 'late', yes: 'Die Verspätung ist belegt. Der Entscheid ist nachvollziehbar.', no: 'Laut Betriebsdaten hattest du genug Zeit.' },
+      { text: 'Ich hatte Verspätung, sonst wäre die S-Bahn weg gewesen.', check: 'late', yes: 'Die Verspätung ist belegt. Der Entscheid ist nachvollziehbar.', no: 'Laut Betriebsdaten hattest du genug Zeit.' },
       { text: 'Rennen ist gesund.', no: 'Das sehen wir auch so. Er nicht.' },
     ],
   },
@@ -198,13 +197,13 @@ export const TYPES = {
     topic: 'Pünktlichkeit',
     route: onlyDriverKnows,
     texts: [
-      '{{Zug weg, Termin weg, Laune weg.}} In dieser Reihenfolge. [[Dr. Simone Keller]]',
+      '{{S-Bahn weg, Termin weg, Laune weg.}} In dieser Reihenfolge.',
     ],
-    prompt: 'Der Zug ist ohne deine Fahrgäste abgefahren. Woran lag es?',
+    prompt: 'Die S-Bahn ist ohne deine Fahrgäste abgefahren. Woran lag es?',
     options: [
       { text: 'Ich habe unterwegs zu viel Zeit verloren.', honest: true },
       { text: 'Ich steckte hinter einem Traktor fest.', check: 'tractorDelay', yes: 'Der Traktor ist belegt. Dagegen hilft kein Fahrplan.', no: 'Der Traktor hat dich laut Fahrdaten kaum aufgehalten.' },
-      { text: 'Der Zug war zu früh.', no: 'Der Zug war auf die Sekunde pünktlich. Leider.' },
+      { text: 'Die S-Bahn war zu früh.', no: 'Die S-Bahn war auf die Sekunde pünktlich. Leider.' },
     ],
   },
   late: {
@@ -212,16 +211,8 @@ export const TYPES = {
     topic: 'Pünktlichkeit',
     route: always('kurz', AUTO, 'Die Verspätung steht schon in den Betriebsdaten.', 'Antwort mit Fahrdaten ist verschickt.'),
     texts: [
-      'Bei «%stop%» {{%n% zu spät}}. Mein Znüni ist {{kalt}}, meine Laune auch. [[Ruth Ammann]]',
-      'Der Bus kommt bei «%stop%» {{%n% zu spät}}. Ich habe {{gewartet und gewartet}} und die Kühe gezählt. Es sind elf. [[Fritz Moser]]',
-    ],
-  },
-  early: {
-    kind: 'beschwerde',
-    topic: 'Pünktlichkeit',
-    route: always('kurz', AUTO, 'Die Abfahrtszeit steht in den Betriebsdaten.', 'Antwort mit Fahrdaten ist verschickt.'),
-    texts: [
-      'Ich war pünktlich bei «%stop%». Der Bus war {{schon weg}}. Zu früh ist {{auch nicht pünktlich}}! [[Vreni Hugentobler]]',
+      'Bei «%stop%» {{%n% zu spät}}. Mein Znüni ist {{kalt}}, meine Laune auch.',
+      'Der Bus kommt bei «%stop%» {{%n% zu spät}}. Ich habe {{gewartet und gewartet}} und die Kühe gezählt. Es sind elf.',
     ],
   },
   dirty: {
@@ -229,8 +220,8 @@ export const TYPES = {
     topic: 'Sauberkeit',
     route: always('kurz', 'Reinigungsteam', 'Hier hilft ein Lappen, keine Stellungnahme.', 'Das Reinigungsteam kommt zum nächsten Halt.'),
     texts: [
-      'War der Bus einmal gelb? Man sieht es {{vor lauter Dreck}} nicht mehr. [[Annelies Burri]]',
-      'Durch mein Fenster sah man {{nur Matsch}}. Die Alpen sollen auch schön sein. {{Schade ums Billett.}} [[Kenji T., Tourist]]',
+      'War der Bus einmal gelb? Man sieht es {{vor lauter Dreck}} nicht mehr.',
+      'Durch mein Fenster sah man {{nur Matsch}}. Die Alpen sollen auch schön sein. {{Schade ums Billett.}}',
     ],
   },
   overshoot: {
@@ -238,7 +229,7 @@ export const TYPES = {
     topic: 'Haltestelle',
     route: always('kurz', AUTO, 'Alle sind eingestiegen. Ein Hinweis genügt.', 'Entschuldigung ist verschickt.'),
     texts: [
-      'Gehalten hat der Bus schon, aber {{zwanzig Meter zu weit}}. Mit Rollator ist das {{ein Ausflug}}. [[Elsbeth Frei, 84]]',
+      'Gehalten hat der Bus schon, aber {{zwanzig Meter zu weit}}. Mit Rollator ist das {{ein Ausflug}}.',
     ],
   },
   horn: {
@@ -246,14 +237,14 @@ export const TYPES = {
     topic: 'Lärm',
     route: always('kurz', AUTO, 'Häufige Frage. Dafür gibt es eine Standardantwort.', 'Antwort zum Posthorn ist verschickt.'),
     texts: [
-      'Posthorn, {{schon wieder}}, um sieben Uhr früh! Schöne Melodie, {{falsche Uhrzeit}}. [[Anwohner, Haus Edelweiss]]',
+      'Posthorn, {{schon wieder}}, um sieben Uhr früh! Schöne Melodie, {{falsche Uhrzeit}}.',
     ],
   },
   idle: {
     kind: 'beschwerde',
     topic: 'Pünktlichkeit',
     route: always('kurz', AUTO, 'Der Standort des Busses ist bekannt.', 'Antwort mit Fahrdaten ist verschickt.'),
-    texts: ['Stehen wir {{absichtlich}} hier? Falls das eine Pause ist: {{Mir hat niemand etwas gesagt.}} [[Reto, hinterste Reihe]]'],
+    texts: ['Stehen wir {{absichtlich}} hier? Falls das eine Pause ist: {{Mir hat niemand etwas gesagt.}}'],
   },
 
   // --- Lob ---------------------------------------------------------------
@@ -262,9 +253,9 @@ export const TYPES = {
     topic: 'Fahrstil',
     route: praise,
     texts: [
-      '{{Butterweich}} angehalten bei «%stop%». Mein Kafi hat es {{nicht einmal gemerkt}}. [[Silvia Hofer]]',
-      'Ich bin eingeschlafen, {{so ruhig}} war die Fahrt. Wer sitzt da am Steuer? {{Bravo!}} [[Werner Zaugg]]',
-      'Meine Grossmutter hat unterwegs {{fehlerfrei gestrickt}}. Mehr Lob geht nicht. {{Danke!}} [[Lea Marti]]',
+      '{{Butterweich}} angehalten bei «%stop%». Mein Kafi hat es {{nicht einmal gemerkt}}.',
+      'Ich bin eingeschlafen, {{so ruhig}} war die Fahrt. Wer sitzt da am Steuer? {{Bravo!}}',
+      'Meine Grossmutter hat unterwegs {{fehlerfrei gestrickt}}. Mehr Lob geht nicht. {{Danke!}}',
     ],
   },
   onTime: {
@@ -272,40 +263,40 @@ export const TYPES = {
     topic: 'Pünktlichkeit',
     route: praise,
     texts: [
-      '{{Auf die Minute}} bei «%stop%». Ich habe meine Uhr {{nach dem Bus gestellt}}. [[Alfred Nyffenegger]]',
-      'Bus da, ich da, Sonne da. {{So macht der Morgen Freude.}} [[Pia Kunz]]',
-      '{{Pünktlich}} wie die Bahnhofsuhr, nur {{schöner gelb}}. [[Claudio Ferrari]]',
+      '{{Auf die Minute}} bei «%stop%». Ich habe meine Uhr {{nach dem Bus gestellt}}.',
+      'Bus da, ich da, Sonne da. {{So macht der Morgen Freude.}}',
+      '{{Pünktlich}} wie die Bahnhofsuhr, nur {{schöner gelb}}.',
     ],
   },
   waited: {
     kind: 'lob',
     topic: 'Freundlichkeit',
     route: praise,
-    texts: ['Ich war zu spät, und der Bus {{hat gewartet}}. {{Merci vielmal}} an die Person am Steuer! [[Noah Baumann, 16]]'],
+    texts: ['Ich war zu spät, und der Bus {{hat gewartet}}. {{Merci vielmal}} an die Person am Steuer!'],
   },
   kids: {
     kind: 'lob',
     topic: 'Freundlichkeit',
     route: praise,
-    texts: ['Das Posthorn hat {{extra für uns}} gespielt! {{Bester Schulweg}} vom ganzen Jahr. [[Klasse 2a, Schulhaus]]'],
+    texts: ['Das Posthorn hat {{extra für uns}} gespielt! {{Bester Schulweg}} vom ganzen Jahr.'],
   },
   cowWait: {
     kind: 'lob',
     topic: 'Freundlichkeit',
     route: praise,
-    texts: ['{{Merci fürs Warten.}} Flöckli und die anderen Damen {{lassen grüssen}}. [[Hansueli Gfeller, Landwirt]]'],
+    texts: ['{{Merci fürs Warten.}} Flöckli und die anderen Damen {{lassen grüssen}}.'],
   },
   trainCaught: {
     kind: 'lob',
     topic: 'Pünktlichkeit',
     route: praise,
-    texts: ['{{Anschluss erwischt}}, und das Gipfeli hat auch noch gereicht. {{Merci vielmal!}} [[Dr. Simone Keller]]'],
+    texts: ['{{Anschluss erwischt}}, und das Gipfeli hat auch noch gereicht. {{Merci vielmal!}}'],
   },
   clean: {
     kind: 'lob',
     topic: 'Sauberkeit',
     route: praise,
-    texts: ['Ein {{blitzblanker}} Bus, und das bei diesen Strassen. {{Kompliment!}} [[Annelies Burri]]'],
+    texts: ['Ein {{blitzblanker}} Bus, und das bei diesen Strassen. {{Kompliment!}}'],
   },
 
   // --- Anregungen --------------------------------------------------------
@@ -314,10 +305,10 @@ export const TYPES = {
     topic: 'Angebot',
     route: idea,
     texts: [
-      '{{Wäre es möglich}}, bei der Chueweid eine zweite Bank aufzustellen? Auf der ersten liegt meistens eine Katze. [[Dora Wyss]]',
-      '{{Vorschlag:}} am Freitag ein späterer Kurs. Der Jassabend endet nie um neun. [[Jassclub Unterchäswil]]',
-      '{{Könnte man}} im Bus Steckdosen einbauen? Mein Telefon ist immer bei drei Prozent. [[Luca, 19]]',
-      '{{Idee:}} Skihalter auch im Sommer montieren, für Wanderstöcke. [[Ernst und Vreni Graf]]',
+      '{{Wäre es möglich}}, bei der Chueweid eine zweite Bank aufzustellen? Auf der ersten liegt meistens eine Katze.',
+      '{{Vorschlag:}} am Freitag ein späterer Kurs. Der Jassabend endet nie um neun.',
+      '{{Könnte man}} im Bus Steckdosen einbauen? Mein Telefon ist immer bei drei Prozent.',
+      '{{Idee:}} Skihalter auch im Sommer montieren, für Wanderstöcke.',
     ],
   },
 };
@@ -326,12 +317,12 @@ export const SENTIMENT = { lob: 'positiv', anregung: 'neutral', beschwerde: 'neg
 
 /** Satz unter dem Brief, je nach Station. */
 export const CAPTIONS = {
-  eingang: () => 'Neue Meldung. Als Erstes werden Namen geschwärzt.',
+  eingang: () => 'Eine neue Meldung kommt an.',
   stimmung: (c) => `Die KI liest den Ton: ${SENTIMENT[c.kind]}.`,
-  thema: (c) => `Dann das Thema: ${c.topic}.`,
+  thema: (c) => `Worum geht es? ${c.topic}.`,
   weiche: (c) => c.reason,
-  kurz: (c) => `Abkürzung: ${c.target}. Du fährst einfach weiter.`,
-  fahrer: () => 'Hier braucht es einen Menschen. Wir fragen dich am nächsten Halt.',
+  kurz: (c) => `Abkürzung: ${c.target}.`,
+  fahrer: () => 'Rücksprache nötig. Wir fragen dich am nächsten Halt.',
   erledigt: (c) => c.outcome,
 };
 
@@ -341,10 +332,9 @@ export function parseText(text, ctx = {}) {
     .replaceAll('%stop%', ctx.stop ?? 'Haltestelle')
     .replaceAll('%n%', ctx.minutes === 1 ? 'eine Minute' : `${ctx.minutes ?? 2} Minuten`);
   const parts = [];
-  for (const piece of filled.split(/(\[\[.+?\]\]|\{\{.+?\}\})/)) {
+  for (const piece of filled.split(/(\{\{.+?\}\})/)) {
     if (!piece) continue;
-    if (piece.startsWith('[[')) parts.push({ text: piece.slice(2, -2), mark: 'name' });
-    else if (piece.startsWith('{{')) parts.push({ text: piece.slice(2, -2), mark: 'signal' });
+    if (piece.startsWith('{{')) parts.push({ text: piece.slice(2, -2), mark: 'signal' });
     else parts.push({ text: piece });
   }
   return parts;

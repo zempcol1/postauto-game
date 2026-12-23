@@ -3,6 +3,9 @@ const half = (n) => Math.round(Math.max(1, Math.min(6, n)) * 2) / 2;
 const mean = (list) => (list.length ? list.reduce((a, b) => a + b, 0) / list.length : 0);
 const count = (n, one, many) => `${n === 0 ? 'keine' : n} ${n === 1 ? one : many}`;
 
+const tally = (cases, field, values) =>
+  Object.fromEntries(values.map((v) => [v, cases.filter((c) => c[field] === v).length]));
+
 const VERDICTS = [
   [5.75, 'Die Fahrgäste möchten dich adoptieren.'],
   [5, 'Sehr gut. Der Kundendienst kennt dich fast nur vom Lob.'],
@@ -15,12 +18,12 @@ const VERDICTS = [
 // Eine geklärte Beschwerde zählt nicht, eine ehrliche halb, eine Ausrede stärker.
 const WEIGHT = { geklaert: 0, ehrlich: 0.5, ausrede: 1.4 };
 
-export function createReport({ stats, coffee, cases, counts }) {
+export function createReport({ stats, coffee, cases }) {
   const weight = (types, base) =>
     cases.filter((c) => types.includes(c.type)).reduce((n, c) => n + base * (WEIGHT[c.verdict] ?? 1), 0);
 
   const lateness = mean(stats.delays);
-  let time = 6 - Math.max(0, lateness - 0.25) * 1.3 - stats.early * 0.5;
+  let time = 6 - Math.max(0, lateness - 0.25) * 1.3;
   if (!stats.trainCaught) time = Math.min(3.5, time) - 0.5 * weight(['trainMissed'], 1);
   const driving = 6 - weight(['brake'], 0.7) - weight(['curve', 'offroad'], 0.5) - weight(['cowHit', 'crash', 'tractorHit'], 1.4);
   const dirt = mean(stats.dirtAtStops);
@@ -69,12 +72,9 @@ export function createReport({ stats, coffee, cases, counts }) {
     subjects,
     verdict: VERDICTS.find(([min]) => grade >= min)[1],
     trainCaught: stats.trainCaught,
-    counts: { ...counts },
-    // Nach Weg gezählt, damit auch noch offene Rückfragen dabei sind.
-    handled: {
-      kurz: cases.filter((c) => c.route === 'kurz').length,
-      fahrer: cases.filter((c) => c.route === 'fahrer').length,
-    },
+    // Direkt aus den Fällen gezählt, damit auch noch offene Rückfragen dabei sind.
+    counts: tally(cases, 'kind', ['lob', 'anregung', 'beschwerde']),
+    handled: tally(cases, 'route', ['kurz', 'fahrer']),
     cases: cases.map(({ kind, topic, route, target, text, outcome }) => ({ kind, topic, route, target, text, outcome })),
   };
 }

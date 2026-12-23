@@ -1,23 +1,23 @@
 # Bitte festhalten!
 
-Schau, wie stressig der Alltag im Postauto ist, wenn man selber am Steuer sitzt!
+*"Please hold on!"* See how stressful a day in a Swiss Postauto can be when you are the one behind the wheel.
 
-Der Zug wartet nicht, auf der Strasse stehen Kühe, hinten schwappt der Kafi, und an der Haltestelle rennt noch jemand. Fährst du gut, gibt es Lob. Fährst du schlecht, gibt es Beschwerden, und beim Kundendienst nebenan siehst du live, was damit passiert.
+The S-Bahn won't wait, there are cows on the road, the coffee is sloshing in the back, and someone is still running for the bus. Drive well and you get praise. Drive badly and you get complaints, and you can watch live what customer service does with them.
 
-Eine Runde dauert etwa vier Minuten und läuft im Browser, am Computer und auf dem Handy.
+A round takes about four minutes and runs in the browser, on a computer or a phone. The game itself is in Swiss-flavoured German.
 
-## Steuerung
+## Controls
 
-| | Tastatur | Handy |
+| | Keyboard | Phone |
 |---|---|---|
-| Gas, sanft bremsen | ↑ ↓ oder W S | Pedale rechts |
-| Lenken | ← → oder A D | Tasten links |
-| Notbremse | Leertaste | rote Taste |
-| Posthorn | H | Posthorn-Taste |
-| Ton an und aus | M | Lautsprecher |
+| Accelerate, brake gently | ↑ ↓ or W S | pedals on the right |
+| Steer | ← → or A D | buttons on the left |
+| Emergency brake | Space | red button |
+| Post horn | H | horn button |
+| Sound on and off | M | speaker button |
 
-Tipp: Wer sanft bremst, hat am Schluss noch Kafi in der Tasse.
+Tip: brake gently and there will still be coffee in the cup when you arrive.
 
 ---
 
-Inoffizielles Spiel, steht in keinem Zusammenhang mit der PostAuto AG oder der SBB.
+Unofficial game, not made by PostAuto AG.
