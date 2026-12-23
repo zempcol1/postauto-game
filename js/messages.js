@@ -215,7 +215,7 @@ export const TYPES = {
       'Der Bus kommt bei «%stop%» {{%n% zu spät}}. Ich habe {{gewartet und gewartet}} und die Kühe gezählt. Es sind elf.',
     ],
   },
-  dirty: {
+  splash: {
     kind: 'beschwerde',
     topic: 'Sauberkeit',
     route: always('kurz', 'Reinigungsteam', 'Hier hilft ein Lappen, keine Stellungnahme.', 'Das Reinigungsteam kommt zum nächsten Halt.'),

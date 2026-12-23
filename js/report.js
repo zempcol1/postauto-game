@@ -26,7 +26,6 @@ export function createReport({ stats, coffee, cases }) {
   let time = 6 - Math.max(0, lateness - 0.25) * 1.3;
   if (!stats.trainCaught) time = Math.min(3.5, time) - 0.5 * weight(['trainMissed'], 1);
   const driving = 6 - weight(['brake'], 0.7) - weight(['curve', 'offroad'], 0.5) - weight(['cowHit', 'crash', 'tractorHit'], 1.4);
-  const dirt = mean(stats.dirtAtStops);
   const stopping = 6 - weight(['missed'], 1.4) - weight(['left'], 1) - weight(['runnerLeft'], 0.7) - stats.overshoot * 0.4;
 
   const subjects = [
@@ -47,8 +46,8 @@ export function createReport({ stats, coffee, cases }) {
     },
     {
       name: 'Sauberkeit',
-      grade: half(6 - dirt * 4.5),
-      note: dirt < 0.15 ? 'Der Bus ist noch gelb' : dirt < 0.5 ? 'Etwas Matsch' : 'Gelb nur noch auf dem Papier',
+      grade: half(6 - stats.splashes * 1.2),
+      note: stats.splashes ? `${stats.splashes}-mal zu schnell durch Kuhfladen` : 'Der Bus ist noch gelb',
     },
   ];
 

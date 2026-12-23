@@ -29,7 +29,7 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
   };
   const stats = {
     brakes: 0, curves: 0, offroad: 0, hits: 0, missed: 0, left: 0, overshoot: 0, runnerLeft: 0,
-    delays: [], dirtAtStops: [], boarded: 0, expected: 0, horns: 0, trainCaught: false,
+    delays: [], splashes: 0, boarded: 0, expected: 0, horns: 0, trainCaught: false,
   };
   const state = {
     time: 0, // Sekunden seit Abfahrt
@@ -317,9 +317,11 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
       if (m.hit) continue;
       if (Math.abs(m.s - bus.s) < BUS_HALF && Math.abs(m.d - bus.d) < 1.75) {
         m.hit = true;
-        const fast = bus.v > DRY_SPEED;
-        if (fast) bus.dirt = Math.min(1, bus.dirt + 0.22 + 0.2 * ((bus.v - DRY_SPEED) / (TOP_SPEED - DRY_SPEED)));
-        emit('mud', { strong: fast });
+        if (bus.v <= DRY_SPEED) continue; // langsam durch: nichts passiert
+        bus.dirt = Math.min(1, Math.max(0.65, bus.dirt + 0.35));
+        stats.splashes++;
+        cleaners = true; // ab jetzt steht am nächsten Halt das Reinigungsteam
+        emit('splash');
       }
     }
   }
@@ -412,7 +414,6 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
     stop.arrivedDelay = state.delay;
     stop.smooth = !approachHarsh;
     stats.delays.push(Math.max(0, state.delay));
-    stats.dirtAtStops.push(bus.dirt);
     gasWasFree = false;
     timers.press = 0;
     timers.idle = 0;
@@ -448,7 +449,7 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
       emit('left', context({ stop: stop.name }));
     }
     emit('depart', {
-      stop: stop.name, delay: stop.arrivedDelay, smooth: stop.smooth, dirt: stats.dirtAtStops.at(-1), complete: !leftBehind.length,
+      stop: stop.name, delay: stop.arrivedDelay, smooth: stop.smooth, complete: !leftBehind.length,
     });
   }
 
@@ -565,9 +566,9 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
     updateTraffic(dt);
     updateTrain(dt);
     updateIdle(dt);
-    for (const p of state.people) {
-      if (p.role !== 'worker' || state.phase !== 'stop') continue;
-      bus.dirt = Math.max(0, bus.dirt - dt * 0.3);
+    if (bus.dirt > 0 && state.phase === 'stop' && state.people.some((p) => p.role === 'worker')) {
+      bus.dirt = Math.max(0, bus.dirt - dt * 0.28);
+      if (bus.dirt === 0) emit('cleaned');
     }
     if (state.phase === 'arrived') {
       timers.arrived += dt;
@@ -601,7 +602,6 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
 
   return {
     state, update, horn, nextStop,
-    sendCleaners: () => { cleaners = true; },
     runnerActive: () => state.stopPhase === 'runner',
     mudAhead: () => state.mud.some((m) => !m.hit && m.s - bus.s > 4 && m.s - bus.s < 60) && bus.v > DRY_SPEED,
     kidsAhead: () => !state.kidsHappy && KIDS.s - bus.s < 60 && KIDS.s - bus.s > -5,
