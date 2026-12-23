@@ -101,7 +101,7 @@ export function createHud(root) {
     $('.kafi__puddle').setAttribute('rx', (Math.sqrt(1 - v / 100) * 32).toFixed(1));
   });
   let tilt = 0; // Grad, positiv = rechts hoch
-  let wasSpilling = false;
+  let dropsAt = -1e6; // wann zuletzt Tropfen geflogen sind
   let lastUpdate = performance.now();
 
   let hintText = null;
@@ -129,13 +129,13 @@ export function createHud(root) {
     tilt += (goal - tilt) * Math.min(1, dt * (spilling ? 30 : 14));
     setLevel(`translate(38 ${top.toFixed(1)}) rotate(${(-tilt).toFixed(1)})`);
     setKafi(Math.round(coffee * 100));
-    if (spilling && !wasSpilling) {
+    if (spilling && now - dropsAt > 450) {
+      dropsAt = now;
       drops.setAttribute('transform', side < 0 ? '' : 'translate(74 0) scale(-1 1)');
       drops.classList.remove('is-flying');
       drops.getBoundingClientRect(); // Animation neu starten
       drops.classList.add('is-flying');
     }
-    wasSpilling = spilling;
   }
 
   return {
