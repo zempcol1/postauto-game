@@ -1,0 +1,590 @@
+// Fahrsimulation: Bus, Haltestellen, Verkehr, Kühe, Zug. Reine Logik ohne
+// DOM und Three.js. Alles, was passiert, geht über emit(name, daten) hinaus.
+import {
+  at, STOPS, COWS, KIDS, MUD, TRACTOR, RAIL, TRAIN_DEPARTS, SECONDS_PER_MINUTE, LANE,
+} from './route.js';
+
+const TOP_SPEED = 23; // m/s, etwa 83 km/h
+const SOFT_BRAKE = 3.2; // m/s², davon merkt der Kafi nichts
+const HARD_BRAKE = 8.5;
+const HARSH = 5; // ab hier schwappt es
+const CURVE_LIMIT = 4.7; // Querbeschleunigung, m/s²
+const EDGE = 4.3; // weiter kommt der Bus nicht zur Seite
+const DOOR = 3.6; // Vordertüre vor der Busmitte
+const BUS_HALF = 5.25;
+const TRAIN_STOP = 2210; // Zugmitte am Perron
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const approach = (v, target, step) => (v < target ? Math.min(target, v + step) : Math.max(target, v - step));
+
+export function createSim({ random = Math.random, emit = () => {} } = {}) {
+  const bus = {
+    s: STOPS[0].s, d: LANE, v: 0, psi: 0, steer: 0,
+    gas: 0, brake: 0, accel: 0, lateral: 0,
+    dirt: 0, coffee: 1, slosh: 0, sloshV: 0, doors: 0, braking: false, offroad: false,
+  };
+  const stats = {
+    brakes: 0, curves: 0, offroad: 0, hits: 0, missed: 0, left: 0, overshoot: 0, runnerLeft: 0,
+    delays: [], dirtAtStops: [], boarded: 0, expected: 0, horns: 0, trainCaught: false, early: 0,
+  };
+  const state = {
+    time: 0, // Sekunden seit Abfahrt
+    phase: 'drive', // drive | stop | arrived | finished
+    delay: 0, plan: STOPS[0].s, boardedNow: 5,
+    bus, stats,
+    stops: STOPS.map((stop) => ({ ...stop, state: 'open' })),
+    people: [], cows: [], cars: [], tractor: null, mud: MUD.map((m, i) => ({ ...m, seed: i + 1, hit: false })),
+    train: { s: RAIL.from - 80, doors: 0, visible: false },
+    current: null, // Haltestelle, an der wir gerade stehen
+    stopPhase: '',
+  };
+  state.stops[0].state = 'done';
+
+  const minutes = () => state.time / SECONDS_PER_MINUTE;
+  const timers = { harsh: 0, curve: 0, coolHarsh: 0, coolCurve: 0, coolOff: 0, off: 0, press: 0, step: 0, idle: 0, car: 5, horn: -99, arrived: 0 };
+  let cleaners = false;
+  let gasWasFree = false;
+  let approachHarsh = false;
+  let lastCow = -99;
+  let lastTraffic = -99;
+  let tractorDelay = 0;
+  let personId = 1;
+  let runnerStop = ['kehre', 'schulhaus', 'dorf'][Math.floor(random() * 3)];
+
+  // --- Leute -------------------------------------------------------------
+  const addPerson = (p) => {
+    const person = { id: personId++, seed: personId * 7 + Math.floor(random() * 90), phase: random() * 6, walk: 0, wave: 0, face: 0, ...p };
+    state.people.push(person);
+    return person;
+  };
+  for (const stop of state.stops) {
+    for (let i = 0; i < stop.waiting; i++) {
+      addPerson({ role: 'wait', stop: stop.id, s: stop.s + DOOR - 1.4 - i * 1.15, d: 5.9 + (i % 2) * 0.7, face: -Math.PI / 2, child: stop.id === 'schulhaus' && i < 3 });
+    }
+    stats.expected += stop.waiting;
+  }
+  for (let i = 0; i < 3; i++) addPerson({ role: 'kid', s: KIDS.s + i * 1.3 - 1.3, d: KIDS.d + (i % 2) * 0.6, face: -Math.PI / 2, child: true });
+
+  // Läuft auf ein Ziel zu. true, sobald angekommen.
+  function walkTo(p, s, d, speed, dt) {
+    const ds = s - p.s;
+    const dd = d - p.d;
+    const dist = Math.hypot(ds, dd);
+    if (dist < 0.12) {
+      p.walk = 0;
+      return true;
+    }
+    const step = Math.min(dist, speed * dt);
+    p.s += (ds / dist) * step;
+    p.d += (dd / dist) * step;
+    p.face = Math.atan2(dd, ds);
+    p.phase += step * 3.4;
+    p.walk = 1;
+    return false;
+  }
+  const remove = (list, item) => list.splice(list.indexOf(item), 1);
+
+  function updatePeople(dt) {
+    const near = bus.s;
+    for (const p of [...state.people]) {
+      if (p.role === 'kid') {
+        p.wave = Math.abs(p.s - near) < 90 ? 1 : 0;
+      } else if (p.role === 'wait') {
+        const dist = p.s - near;
+        p.wave = dist > 5 && dist < 45 && bus.v > 9 ? 1 : 0;
+      } else if (p.role === 'board' || p.role === 'runner') {
+        p.wave = p.role === 'runner' && !p.near ? 1 : 0;
+        const door = near + DOOR;
+        const lined = p.near || walkTo(p, door, 4.6, p.role === 'runner' ? 5.2 : 2.6, dt);
+        if (lined) p.near = true;
+        if (lined && walkTo(p, door, bus.d + 0.4, 2.4, dt)) {
+          remove(state.people, p);
+          stats.boarded++;
+          state.boardedNow++;
+        }
+      } else if (p.role === 'leave') {
+        if (walkTo(p, p.toS, p.toD, 1.7, dt)) {
+          if (p.next) [p.toS, p.toD, p.next] = [...p.next, null];
+          else remove(state.people, p);
+        }
+      } else if (p.role === 'worker') {
+        const target = p.back ? [bus.s - BUS_HALF + 0.6, 4.9] : [bus.s + 0.4, 4.9];
+        if (state.phase !== 'stop') {
+          p.role = 'leave';
+          p.toS = p.s;
+          p.toD = 13;
+        } else if (walkTo(p, ...target, 1.9, dt)) p.back = !p.back;
+      }
+    }
+  }
+
+  // --- Kühe --------------------------------------------------------------
+  // Ziemlich sicher bei der ersten Weide, manchmal auch bei der zweiten.
+  const herds = COWS.filter((_, i) => i === 0 || random() < 0.45).map((h, n) => {
+    const from = random() < 0.5 ? -1 : 1;
+    const cows = [0, 1, 2].map((i) => ({
+      seed: n * 3 + i + 1, s: h.s + (random() - 0.5) * 2 + i * 1.9 - 1.9, d: from * (7.5 + i * 1.7), from, phase: random() * 6, walk: 0, rush: 0,
+    }));
+    state.cows.push(...cows);
+    return { s: h.s, cows, active: false, done: false, hit: false, harsh: false, slow: false };
+  });
+
+  function updateCows(dt) {
+    for (const herd of herds) {
+      const dist = herd.s - bus.s;
+      if (!herd.active && !herd.done && dist < 105 && dist > 0) {
+        herd.active = true;
+        emit('cowsAhead');
+      }
+      if (!herd.active) continue;
+      if (dist > -4 && dist < 45 && bus.v < 2.5) herd.slow = true;
+      if (dist < 70 && dist > -10) lastCow = state.time;
+      let across = 0;
+      for (const cow of herd.cows) {
+        const target = -cow.from * 9.5;
+        cow.rush = Math.max(0, cow.rush - dt);
+        const speed = cow.rush > 0 ? 3.4 : 1.35;
+        const before = cow.d;
+        cow.d = approach(cow.d, target, speed * dt);
+        cow.phase += Math.abs(cow.d - before) * 3;
+        cow.walk = cow.d === target ? 0 : 1;
+        if (cow.d * -cow.from > 4.6) across++;
+        const ahead = cow.s - bus.s;
+        if (Math.abs(ahead) < BUS_HALF + 0.9 && Math.abs(cow.d - bus.d) < 2) {
+          if (bus.v > 1.6 && !herd.hit) {
+            herd.hit = true;
+            stats.hits++;
+            jolt(0.3);
+            emit('cowHit', context());
+            for (const c of herd.cows) c.rush = 6;
+          }
+          if (ahead > 0) bus.v = 0;
+        }
+      }
+      if (across === herd.cows.length) {
+        herd.active = false;
+        herd.done = true;
+        if (herd.slow && !herd.hit && !herd.harsh) emit('cowWait');
+      }
+    }
+    // Die Kühe laufen auch dann fertig, wenn die Herde schon über der Strasse ist.
+    for (const herd of herds) {
+      if (!herd.done) continue;
+      for (const cow of herd.cows) {
+        const before = cow.d;
+        cow.d = approach(cow.d, -cow.from * 9.5, 1.35 * dt);
+        cow.phase += Math.abs(cow.d - before) * 3;
+        cow.walk = cow.d === before ? 0 : 1;
+      }
+    }
+  }
+
+  // --- Verkehr -----------------------------------------------------------
+  function updateTraffic(dt) {
+    timers.car -= dt;
+    if (timers.car <= 0 && state.phase === 'drive' && bus.s < 2050) {
+      timers.car = 6 + random() * 6;
+      state.cars.push({ id: personId++, seed: 1 + Math.floor(random() * 50), s: bus.s + 240, d: -LANE, v: 12, hit: false, travelled: 0 });
+    }
+    for (const car of [...state.cars]) {
+      const bend = Math.abs(at(car.s).kappa);
+      let want = car.hit ? 0 : Math.min(14, Math.sqrt(3.2 / Math.max(bend, 0.004)));
+      for (const herd of herds) {
+        const gap = car.s - herd.s;
+        if (herd.active && gap > 0 && gap < 24) want = 0;
+      }
+      car.v = approach(car.v, want, (want < car.v ? 7 : 3) * dt);
+      car.s -= car.v * dt;
+      car.travelled += car.v * dt;
+      const gap = car.s - bus.s;
+      if (gap > -8 && gap < 60 && car.v > 3) lastTraffic = state.time;
+      // Weicht etwas aus, wenn der Bus zu weit links ist.
+      const squeeze = !car.hit && gap > 0 && gap < 40 && bus.d < 1.1;
+      car.d = approach(car.d, car.hit ? -4.6 : squeeze ? -3 : -LANE, 1.6 * dt);
+      if (!car.hit && Math.abs(gap) < BUS_HALF + 2 && Math.abs(car.d - bus.d) < 2.05) {
+        car.hit = true;
+        stats.hits++;
+        bus.v *= 0.25;
+        bus.d = Math.min(EDGE, bus.d + 0.5);
+        jolt(0.3);
+        emit('crash', context());
+      }
+      if (gap < -70 || (car.hit && gap < -30)) remove(state.cars, car);
+    }
+
+    const t = state.tractor;
+    if (!t && bus.s > TRACTOR.from - 105 && bus.s < TRACTOR.from) {
+      state.tractor = { s: TRACTOR.from, d: LANE, v: 0, travelled: 0, hit: false };
+    } else if (t) {
+      const turning = t.s > TRACTOR.to;
+      t.v = approach(t.v, t.hit ? 8 : 6.2, 1.5 * dt);
+      t.s += t.v * dt * (turning ? 0.7 : 1);
+      t.travelled += t.v * dt;
+      if (turning) t.d = approach(t.d, 13, 3.4 * dt);
+      const gap = t.s - bus.s;
+      if (gap > 0 && gap < 28 && bus.d > 0) tractorDelay += dt;
+      if (gap > 0 && gap < BUS_HALF + 5 && Math.abs(t.d - bus.d) < 2.1) {
+        if (bus.v - t.v > 2 && !t.hit) {
+          t.hit = true;
+          stats.hits++;
+          jolt(0.25);
+          emit('tractorHit', context());
+        }
+        bus.v = Math.min(bus.v, t.v * 0.9);
+      }
+      if (bus.s - t.s > 120 || (turning && t.d >= 13 && gap < -60)) state.tractor = null;
+    }
+  }
+
+  // --- Zug ---------------------------------------------------------------
+  function updateTrain(dt) {
+    const train = state.train;
+    const leaves = TRAIN_DEPARTS * SECONDS_PER_MINUTE;
+    const arrives = leaves - 1.3 * SECONDS_PER_MINUTE;
+    const cruise = 17;
+    const slowing = 120;
+    const t = state.time;
+    let departAt = leaves;
+    if (stats.trainCaught) departAt = Math.max(leaves, timers.arrivedAt + 6);
+    if (t < arrives) {
+      const slowTime = (2 * slowing) / cruise;
+      const rest = arrives - t;
+      train.s = rest < slowTime
+        ? TRAIN_STOP - slowing * (rest / slowTime) ** 2
+        : TRAIN_STOP - slowing - cruise * (rest - slowTime);
+      train.doors = 0;
+    } else if (t < departAt) {
+      train.s = TRAIN_STOP;
+      train.doors = approach(train.doors, t > departAt - 1.5 ? 0 : 1, dt);
+    } else {
+      train.doors = 0;
+      if (!train.left) {
+        train.left = true;
+        emit('trainLeaves');
+      }
+      train.s = TRAIN_STOP + 0.55 * (t - departAt) ** 2;
+    }
+    train.visible = train.s > RAIL.from - 40 && train.s < RAIL.from + 900;
+  }
+
+  // --- Ereignisse unterwegs ----------------------------------------------
+  function jolt(amount) {
+    bus.coffee = Math.max(0, bus.coffee - amount);
+    bus.sloshV += 3;
+    approachHarsh = true;
+  }
+  /** Was der Kundendienst nicht wissen kann, die Person am Steuer aber schon. */
+  const context = (extra = {}) => ({
+    cow: state.time - lastCow < 4,
+    traffic: state.time - lastTraffic < 3,
+    tractor: !!state.tractor && Math.abs(state.tractor.s - bus.s) < 40,
+    tractorDelay: tractorDelay > 7,
+    horn: state.time - timers.horn < 10,
+    late: state.delay > 0.8,
+    ...extra,
+  });
+
+  function comfort(dt) {
+    timers.coolHarsh -= dt;
+    timers.coolCurve -= dt;
+    timers.coolOff -= dt;
+    timers.harsh = bus.accel < -HARSH ? timers.harsh + dt : 0;
+    if (timers.harsh > 0.18 && timers.coolHarsh <= 0) {
+      timers.coolHarsh = 5;
+      stats.brakes++;
+      jolt(0.22);
+      for (const herd of herds) if (herd.active && !herd.slow) herd.harsh = true;
+      emit('brake', context());
+    }
+    timers.curve = Math.abs(bus.lateral) > CURVE_LIMIT ? timers.curve + dt : 0;
+    if (timers.curve > 0.45 && timers.coolCurve <= 0) {
+      timers.coolCurve = 9;
+      stats.curves++;
+      jolt(0.14);
+      emit('curve', context());
+    }
+    bus.offroad = Math.abs(bus.d) > 3.45 && bus.v > 2;
+    timers.off = bus.offroad ? timers.off + dt : 0;
+    if (timers.off > 0.7 && timers.coolOff <= 0) {
+      timers.coolOff = 14;
+      stats.offroad++;
+      jolt(0.1);
+      emit('offroad', context());
+    }
+    // Der Kafi ist ein gedämpftes Pendel.
+    const push = clamp(bus.lateral * 0.075 + bus.accel * 0.05, -0.6, 0.6);
+    bus.sloshV += ((push - bus.slosh) * 46 - bus.sloshV * 5) * dt;
+    bus.slosh = clamp(bus.slosh + bus.sloshV * dt, -0.75, 0.75);
+  }
+
+  function updateMud() {
+    for (const m of state.mud) {
+      if (m.hit) continue;
+      if (Math.abs(m.s - bus.s) < BUS_HALF && Math.abs(m.d - bus.d) < 1.75) {
+        m.hit = true;
+        const splash = 0.05 + 0.19 * clamp(bus.v / 16, 0, 1); // langsam durch spritzt weniger
+        bus.dirt = Math.min(1, bus.dirt + splash);
+        emit('mud', { strong: bus.v > 7 });
+      }
+    }
+  }
+
+  // --- Haltestellen ------------------------------------------------------
+  const nextStop = () => state.stops.find((stop) => stop.state === 'open');
+
+  function updateStops(dt, input) {
+    const stop = nextStop();
+    if (!stop) return;
+    const gap = stop.s - bus.s;
+    const last = stop.id === 'bahnhof';
+    if (state.phase === 'drive') {
+      if (bus.v < 0.3 && gap < 8.5 && (gap > -26 || last) && bus.d > 0.2) openDoors(stop, gap);
+      else if (gap < -26 && !last) {
+        stop.state = 'missed';
+        stats.missed++;
+        stats.delays.push(Math.max(0, state.delay));
+        approachHarsh = false;
+        emit('missed', context({ stop: stop.name }));
+      }
+      return;
+    }
+    if (state.phase !== 'stop') return;
+
+    bus.v = 0;
+    timers.step -= dt;
+    const people = state.people.filter((p) => p.stop === stop.id);
+    if (!input.gas) gasWasFree = true;
+    timers.press = input.gas && gasWasFree ? timers.press + dt : 0;
+
+    if (state.stopPhase === 'opening') {
+      bus.doors = approach(bus.doors, 1, dt * 1.8);
+      if (bus.doors === 1) {
+        state.stopPhase = 'boarding';
+        timers.step = 0;
+        emit('doorsOpen', { stop });
+      }
+    } else if (state.stopPhase === 'boarding') {
+      if (stop.toLeave > 0) {
+        if (timers.step <= 0) {
+          stop.toLeave--;
+          state.boardedNow--;
+          timers.step = 0.5;
+          const back = random() < 0.5;
+          addPerson({
+            role: 'leave', s: bus.s + DOOR - (back ? 4.8 : 0), d: bus.d + 0.8, child: stop.id === 'schulhaus',
+            toS: bus.s + DOOR - (back ? 4.8 : 0), toD: 6.4 + random(), next: last ? [bus.s + 2 + random() * 14, 17.4 + random()] : [bus.s - 14 - random() * 6, 9 + random() * 3],
+          });
+        }
+      } else {
+        const waiting = people.filter((p) => p.role === 'wait');
+        if (waiting.length && timers.step <= 0) {
+          waiting[0].role = 'board';
+          timers.step = 0.55;
+        }
+        if (!people.length) {
+          if (last) return arrive();
+          if (stop.id === runnerStop) {
+            runnerStop = null;
+            addPerson({ role: 'runner', stop: stop.id, s: bus.s + 27, d: 4.9 }); // knapp vor den Schildmasten
+            state.stopPhase = 'runner';
+            stats.expected++;
+            emit('runner');
+          } else state.stopPhase = 'ready';
+        }
+      }
+      if (timers.press > 0.35 && !last) leave(stop, people);
+    } else if (state.stopPhase === 'runner') {
+      if (!people.length) {
+        state.stopPhase = 'ready';
+        emit('waited', { stop: stop.name });
+      } else if (timers.press > 0.25) leave(stop, people);
+    } else if (state.stopPhase === 'ready' && input.gas) leave(stop, []);
+    else if (state.stopPhase === 'closing') {
+      bus.doors = approach(bus.doors, 0, dt * 2.6);
+      if (bus.doors === 0) {
+        state.phase = 'drive';
+        state.current = null;
+      }
+    }
+  }
+
+  function openDoors(stop, gap) {
+    state.phase = 'stop';
+    state.stopPhase = 'opening';
+    state.current = stop;
+    stop.toLeave = Math.min(stop.alight, state.boardedNow, 7);
+    stop.arrivedDelay = state.delay;
+    stop.smooth = !approachHarsh;
+    stats.delays.push(Math.max(0, state.delay));
+    stats.dirtAtStops.push(bus.dirt);
+    gasWasFree = false;
+    timers.press = 0;
+    timers.idle = 0;
+    if (gap < -12 && stop.id !== 'bahnhof') {
+      stats.overshoot++;
+      emit('overshoot', { stop: stop.name });
+    }
+    if (cleaners && stop.id !== 'bahnhof') {
+      cleaners = false;
+      addPerson({ role: 'worker', worker: true, s: bus.s - 8, d: 8 });
+      emit('cleaners');
+    }
+    emit('arrive', { stop });
+  }
+
+  function leave(stop, leftBehind) {
+    stop.state = 'done';
+    state.stopPhase = 'closing';
+    approachHarsh = false;
+    const runner = leftBehind.some((p) => p.role === 'runner');
+    const others = leftBehind.length - (runner ? 1 : 0);
+    for (const p of leftBehind) {
+      p.role = 'leave';
+      p.toS = p.s - 6;
+      p.toD = 10;
+    }
+    if (runner) {
+      stats.runnerLeft++;
+      emit('runnerLeft', context({ stop: stop.name }));
+    }
+    if (others > 0) {
+      stats.left += others;
+      emit('left', context({ stop: stop.name }));
+    }
+    const ahead = -state.delay;
+    if (ahead > 0.9) stats.early++;
+    emit('depart', {
+      stop: stop.name, delay: stop.arrivedDelay, ahead, smooth: stop.smooth, dirt: stats.dirtAtStops.at(-1), complete: !leftBehind.length,
+    });
+  }
+
+  function arrive() {
+    const stop = state.current;
+    stop.state = 'done';
+    state.phase = 'arrived';
+    state.stopPhase = '';
+    timers.arrivedAt = state.time;
+    stats.trainCaught = state.time <= TRAIN_DEPARTS * SECONDS_PER_MINUTE + 1;
+    emit('terminus', { ...context(), caught: stats.trainCaught, smooth: stop.smooth, dirt: bus.dirt });
+  }
+
+  // --- Fahren ------------------------------------------------------------
+  function drive(dt, input) {
+    const road = at(bus.s);
+    const overrun = bus.s > STOPS.at(-1).s + 18; // Endstation: weiter geht es nur mit dem Zug
+    const canDrive = state.phase === 'drive';
+    const gas = canDrive && input.gas && !overrun && !input.brake && !input.stop;
+    bus.gas = approach(bus.gas, gas ? 1 : 0, dt * 3);
+    const wanted = input.stop ? HARD_BRAKE : input.brake || overrun || !canDrive ? SOFT_BRAKE : 0;
+    bus.brake = approach(bus.brake, wanted, dt * (wanted > SOFT_BRAKE ? 60 : 12));
+    bus.braking = wanted > 0;
+
+    const before = bus.v;
+    let a = bus.gas * 3.4 * (1 - (bus.v / TOP_SPEED) ** 2);
+    if (bus.v > 0.05) a -= 0.35 + (gas ? 0 : 0.35) + (bus.offroad ? 1.6 : 0) + road.grade * 2.6;
+    bus.v = clamp(bus.v + a * dt, 0, TOP_SPEED + 2);
+    if (wanted) bus.v = Math.max(0, bus.v - bus.brake * dt);
+    const real = dt > 0 ? (bus.v - before) / dt : 0;
+    bus.accel += (real - bus.accel) * Math.min(1, dt * 14);
+
+    const steer = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+    bus.steer = approach(bus.steer, steer, dt * (steer === 0 ? 6 : 4.5));
+    const maxAngle = Math.min(0.3, 4 / Math.max(bus.v, 1));
+    bus.psi += (bus.steer * maxAngle - bus.psi) * Math.min(1, dt * 7);
+    bus.lateral = -road.kappa * bus.v * bus.v; // zieht nach aussen
+    const drift = bus.lateral * 0.17 + Math.sign(bus.lateral) * Math.max(0, Math.abs(bus.lateral) - 4) * 0.35;
+    bus.d += (Math.sin(bus.psi) * bus.v + drift) * dt;
+    if (Math.abs(bus.d) > EDGE) {
+      bus.d = clamp(bus.d, -EDGE, EDGE);
+      bus.v *= 1 - 0.5 * dt;
+    }
+    bus.s += bus.v * Math.cos(bus.psi) * dt;
+  }
+
+  function updateIdle(dt) {
+    const reason = state.phase !== 'drive' || state.time - lastCow < 5;
+    timers.idle = bus.v < 0.3 && !reason ? timers.idle + dt : 0;
+    if (timers.idle > 12) {
+      timers.idle = -1e6; // nur einmal pro Halt
+      emit('idle');
+    }
+  }
+
+  // Fahrplanposition und Verspätung, linear zwischen den Haltestellen.
+  function updatePlan() {
+    const m = minutes();
+    const dueAt = (s) => {
+      for (let i = 1; i < STOPS.length; i++) {
+        const [a, b] = [STOPS[i - 1], STOPS[i]];
+        if (s <= b.s || i === STOPS.length - 1) return a.due + ((b.due - a.due) * (s - a.s)) / (b.s - a.s);
+      }
+      return 0;
+    };
+    const target = state.phase === 'stop' ? state.current.due : Math.min(dueAt(bus.s), STOPS.at(-1).due);
+    state.delay = m - target;
+    let plan = STOPS.at(-1).s;
+    for (let i = 1; i < STOPS.length; i++) {
+      const [a, b] = [STOPS[i - 1], STOPS[i]];
+      if (m < b.due) {
+        plan = a.s + ((b.s - a.s) * (m - a.due)) / (b.due - a.due);
+        break;
+      }
+    }
+    state.plan = plan;
+  }
+
+  /** Ein Zeitschritt. input: { left, right, gas, brake, stop } */
+  function update(dt, input) {
+    state.time += dt;
+    if (state.phase !== 'arrived' && state.phase !== 'finished') updatePlan();
+    drive(dt, input);
+    comfort(dt);
+    updateMud();
+    updateStops(dt, input);
+    updatePeople(dt);
+    updateCows(dt);
+    updateTraffic(dt);
+    updateTrain(dt);
+    updateIdle(dt);
+    for (const p of state.people) {
+      if (p.role !== 'worker' || state.phase !== 'stop') continue;
+      bus.dirt = Math.max(0, bus.dirt - dt * 0.3);
+    }
+    if (state.phase === 'arrived') {
+      timers.arrived += dt;
+      if (timers.arrived > 9) {
+        state.phase = 'finished';
+        emit('finished');
+      }
+    }
+  }
+
+  function horn() {
+    const recently = state.time - timers.horn < 2;
+    timers.horn = state.time;
+    let useful = false;
+    for (const herd of herds) {
+      const dist = herd.s - bus.s;
+      if (herd.active && dist < 60 && dist > -5) {
+        useful = true;
+        for (const cow of herd.cows) cow.rush = 2.6;
+      }
+    }
+    if (!state.kidsHappy && Math.abs(KIDS.s - bus.s) < 48) {
+      state.kidsHappy = true;
+      useful = true;
+      for (const p of state.people) if (p.role === 'kid') p.jump = true;
+      emit('kids');
+    } else if (Math.abs(KIDS.s - bus.s) < 48) useful = true;
+    if (!useful && !recently && ++stats.horns === 4) emit('horn');
+    return useful;
+  }
+
+  return {
+    state, update, horn, nextStop,
+    sendCleaners: () => { cleaners = true; },
+    runnerActive: () => state.stopPhase === 'runner',
+    kidsAhead: () => !state.kidsHappy && KIDS.s - bus.s < 60 && KIDS.s - bus.s > -5,
+    cowsAhead: () => herds.some((h) => h.active && h.s - bus.s < 90 && h.s - bus.s > 0),
+  };
+}
