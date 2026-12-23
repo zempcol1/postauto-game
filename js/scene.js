@@ -281,8 +281,17 @@ export function createScene(canvas, { quality }) {
     if (state.tractor) {
       const t = state.tractor;
       const model = use('tractor', 'tractor', models.createTractor);
-      put(model.group, t.s, t.d, t.d > 2.3 ? Math.min(0.6, (t.d - 2.1) * 0.25) : 0, t.h);
+      put(model.group, t.s, t.d, t.turn, t.h);
       tilt(model.group, t.s);
+      if (t.off) {
+        // Neben der Strasse steht er auf dem Gelände: Höhe und Neigung unter den Achsen.
+        const { x, z } = model.group.position;
+        const yaw = model.group.rotation.y;
+        const ground = (m) => world.heightAt(x - Math.sin(yaw) * m, z - Math.cos(yaw) * m);
+        const [front, back] = [ground(3), ground(-3)];
+        model.group.position.y = (front + back) / 2 + Math.min(0.17, Math.max(0, t.d - 6) * 0.03) + t.h;
+        model.group.rotation.x = Math.atan((front - back) / 6);
+      }
       model.group.rotation.x -= t.h * 0.3;
       model.roll(t.v * dt);
     }

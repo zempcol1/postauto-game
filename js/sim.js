@@ -1,7 +1,7 @@
 // Fahrsimulation: Bus, Haltestellen, Verkehr, Kühe, Zug. Reine Logik ohne
 // DOM und Three.js. Alles, was passiert, geht über emit(name, daten) hinaus.
 import {
-  at, STOPS, COWS, KIDS, MUD, GALLERY, TRACTOR, RAIL, TRAIN_DEPARTS, SECONDS_PER_MINUTE, LANE,
+  at, STOPS, COWS, KIDS, MUD, GALLERY, TRACTOR, FARM_TRACK, RAIL, TRAIN_DEPARTS, SECONDS_PER_MINUTE, LANE,
 } from './route.js';
 
 const TOP_SPEED = 17; // m/s, etwa 60 km/h
@@ -24,9 +24,26 @@ const DRIFT = 1.3; // m/s nach aussen in einer engen Kurve, wenn niemand lenkt
 const DRY_SPEED = 8.5; // bis etwa 30 km/h spritzt nichts
 const BUS_HALF = 5.25;
 const TRAIN_STOP = 2210; // Zugmitte am Perron
+// Der Traktor verlässt seine Spur kurz vor der Einfahrt und folgt dem Weg zum Hof.
+const TURN_OFF = [[FARM_TRACK[0][0] - 8, LANE], ...FARM_TRACK];
+const TURN_OFF_LENGTH = TURN_OFF.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - TURN_OFF[i][0], p[1] - TURN_OFF[i][1]), 0);
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const approach = (v, target, step) => (v < target ? Math.min(target, v + step) : Math.max(target, v - step));
+
+/** Punkt [s, d] nach so vielen Metern auf dem Weg zum Hof, davor und dahinter geradeaus. */
+function onTurnOff(metres) {
+  let i = 0;
+  for (; i < TURN_OFF.length - 2; i++) {
+    const len = Math.hypot(TURN_OFF[i + 1][0] - TURN_OFF[i][0], TURN_OFF[i + 1][1] - TURN_OFF[i][1]);
+    if (metres < len) break;
+    metres -= len;
+  }
+  if (i === 0 && metres < 0) return [TURN_OFF[0][0] + metres, LANE];
+  const [[s0, d0], [s1, d1]] = [TURN_OFF[i], TURN_OFF[i + 1]];
+  const t = metres / Math.hypot(s1 - s0, d1 - d0);
+  return [s0 + (s1 - s0) * t, d0 + (d1 - d0) * t];
+}
 
 export function createSim({ random = Math.random, emit = () => {} } = {}) {
   const bus = {
@@ -308,18 +325,26 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
 
     const t = state.tractor;
     if (!t && withTractor && bus.s > TRACTOR.from - 95 && bus.s < TRACTOR.from) {
-      state.tractor = { h: 0, up: 0, s: TRACTOR.from, d: LANE, v: 0, travelled: 0, hit: false };
+      state.tractor = { h: 0, up: 0, s: TRACTOR.from, d: LANE, turn: 0, off: 0, v: 0, hit: false };
     } else if (t) {
-      const turning = t.s > TRACTOR.to;
       t.up -= 15 * dt;
       t.h = Math.max(0, t.h + t.up * dt);
       if (t.h === 0) t.up = 0;
-      t.v = approach(t.v, t.hit ? 8 : 6.2, 1.5 * dt);
-      t.s += t.v * dt * (turning ? 0.7 : 1);
-      t.travelled += t.v * dt;
-      if (turning) t.d = approach(t.d, 13, 3.4 * dt);
+      if (t.s < TURN_OFF[0][0]) {
+        t.v = approach(t.v, t.hit ? 8 : 6.2, 1.5 * dt);
+        t.s += t.v * dt;
+      } else {
+        // Zum Hof hinauf und dort stehen bleiben, bis der Bus vorbei ist.
+        const rest = Math.max(0, TURN_OFF_LENGTH - 5 - t.off);
+        t.v = approach(t.v, Math.min(4.3, Math.sqrt(2 * rest)), 1.5 * dt);
+        t.off += Math.min(rest, t.v * dt);
+        [t.s, t.d] = onTurnOff(t.off);
+        const [back, front] = [onTurnOff(t.off - 3), onTurnOff(t.off + 3)];
+        t.turn = approach(t.turn, Math.atan2(front[1] - back[1], front[0] - back[0]), 0.7 * dt);
+      }
+      t.away = t.d > 6; // die Strasse ist wieder frei
       const gap = t.s - bus.s;
-      if (gap > 0 && gap < 28 && bus.d > 0) tractorDelay += dt;
+      if (gap > 0 && gap < 28 && bus.d > 0 && !t.away) tractorDelay += dt;
       if (gap > 0 && gap < BUS_HALF + 5 && Math.abs(t.d - bus.d) < 2.1) {
         if (bus.v - t.v > 2 && !t.hit) {
           t.hit = true;
@@ -332,7 +357,7 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
         }
         bus.v = Math.min(bus.v, t.v * 0.9);
       }
-      if (bus.s - t.s > 120 || (turning && t.d >= 13 && gap < -60)) state.tractor = null;
+      if (gap < (t.away ? -60 : -120)) state.tractor = null;
     }
   }
 

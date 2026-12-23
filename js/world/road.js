@@ -1,7 +1,7 @@
 // Strasse mit Markierung, Leitpfosten, Leitplanken, Schildern, Haltestellen
 // und Lawinengalerie.
 import * as THREE from 'three';
-import { at, COWS, GALLERY, KIDS, RAIL, ROAD_HALF, STOPS } from '../route.js';
+import { at, COWS, FARM_TRACK, GALLERY, KIDS, RAIL, ROAD_HALF, STOPS } from '../route.js';
 import { COLOR, box, merge, paint } from '../geo.js';
 import { ROAD_FROM, ROAD_TO, frame, noise, point, walk, without } from './build.js';
 import { VERGE, VERGE_END, galleryEnds, meadowTone } from './terrain.js';
@@ -20,13 +20,13 @@ const HAIRPINS = [
 
 // Hier kreuzt die Herde, warten Leute oder biegt der Traktor ab.
 const COW_GAPS = COWS.map((c) => [c.s - 14, c.s + 14]);
-const FARM_TRACK = [1684, 1724];
+const FARM_GAP = [1684, 1724];
 const GALLERY_GAP = [GALLERY.from - 34, GALLERY.to + 34];
 const RIGHT_GAPS = [
   ...COW_GAPS,
   ...STOPS.map((stop) => [stop.s - 12, stop.s + 34]),
   [KIDS.s - 7, KIDS.s + 7],
-  FARM_TRACK,
+  FARM_GAP,
   [RAIL.platform[0] - 6, RAIL.platform[1] + 6],
 ];
 
@@ -153,7 +153,7 @@ function buildGallery({ sections }) {
 
 /** Einfahrt zum Hof, wo der Traktor nach rechts abbiegt. */
 function buildFarmTrack({ sections, heightAt }) {
-  const nodes = [[1686, 3.8], [1694, 5.4], [1702, 7.8], [1710, 11.5], [1716, 17], [1720, 25], [1722, 34], [1722, 46]];
+  const nodes = FARM_TRACK;
   const lift = (s, d) => {
     const p = point(s, d);
     p[1] = heightAt(p[0], p[2]) + (d < VERGE ? 0.012 : 0.17);

@@ -206,7 +206,7 @@ function hintFor(sim) {
   if (sim.mudAhead()) return 'Kuhfladen! Unter 30 km/h spritzt nichts.';
   if (sim.kidsAhead()) return `Die Kinder winken. ${KEY.horn}`;
   if (bus.d < -0.4 && state.cars.some((c) => c.s - bus.s > 0 && c.s - bus.s < 120)) return 'Gegenverkehr! Zurück nach rechts.';
-  const tractor = state.tractor && state.tractor.s - bus.s;
+  const tractor = state.tractor && !state.tractor.away && state.tractor.s - bus.s;
   if (tractor > 0 && tractor < 45) return 'Ein Traktor. Der biegt gleich ab.';
   const { wait, left } = state.train;
   if (bus.s > 1780 && !left && wait < 60) return `Die S-Bahn fährt in ${Math.ceil(wait / 5) * 5} Sekunden!`;

@@ -185,7 +185,9 @@ export const COWS = [{ s: 545 }, { s: 1455 }];
 export const KIDS = { s: 1275, d: 7.5 };
 // Lawinengalerie: Dach über der Fahrbahn, offen zum Tal (rechts).
 export const GALLERY = { from: 1085, to: 1185 };
-export const TRACTOR = { from: 1500, to: 1690 };
+export const TRACTOR = { from: 1500 };
+// Weg zum Hof, Mitte der Fahrspur als [s, d]. Hier biegt der Traktor ab.
+export const FARM_TRACK = [[1686, 3.8], [1694, 5.4], [1702, 7.8], [1710, 11.5], [1716, 17], [1720, 25], [1722, 34], [1722, 46]];
 export const RAIL = { from: 1850, d: 22, platform: [2150, 2270] };
 // Kuhfladen auf der Strasse. Ausweichen muss niemand: Wer
 // langsam durchfährt, bleibt sauber.
