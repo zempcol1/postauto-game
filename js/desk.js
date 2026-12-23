@@ -3,7 +3,7 @@
 import { TYPES, CHANNELS, CAPTIONS, parseText, fill } from './messages.js';
 
 // Sekunden pro Station. Bei Stau wird schneller sortiert.
-const STAGE_TIME = { eingang: 1.7, stimmung: 2, thema: 1.5, weiche: 2.1, kurz: 1.9, fahrer: 2.1, erledigt: 1.1 };
+const STAGE_TIME = { eingang: 2.6, stimmung: 2.4, thema: 1.8, weiche: 2.6, kurz: 2.2, fahrer: 2.4, erledigt: 1.6 };
 
 export function createDesk({ random = Math.random, onDone = () => {} } = {}) {
   const queue = [];
@@ -42,7 +42,7 @@ export function createDesk({ random = Math.random, onDone = () => {} } = {}) {
   function post(type, ctx = {}) {
     const def = TYPES[type];
     seen[type] = (seen[type] ?? 0) + 1;
-    const open = cases.some((c) => c.type === type && c.route === 'fahrer' && !c.outcome);
+    const asked = cases.some((c) => c.type === type && c.route === 'fahrer');
     const parts = parseText(pickText(type), ctx);
     const entry = {
       id: nextId++,
@@ -52,11 +52,11 @@ export function createDesk({ random = Math.random, onDone = () => {} } = {}) {
       topic: def.topic,
       channel: CHANNELS[Math.floor(random() * CHANNELS.length)],
       parts,
-      text: parts.map((p) => (p.mark === 'name' ? '█████' : p.text)).join(''),
+      text: parts.map((p) => p.text).join(''),
       confidence: 0.84 + random() * 0.14,
       outcome: '',
       verdict: null,
-      ...def.route({ nth: seen[type], open }),
+      ...def.route({ nth: seen[type], asked }),
     };
     cases.push(entry);
     queue.push(entry);
@@ -68,7 +68,6 @@ export function createDesk({ random = Math.random, onDone = () => {} } = {}) {
     state.stage = stage;
     state.caption = CAPTIONS[stage](state.focus);
     left = STAGE_TIME[stage];
-    if (stage === 'stimmung') state.counts[state.focus.kind]++;
     touch();
   }
 
@@ -90,7 +89,8 @@ export function createDesk({ random = Math.random, onDone = () => {} } = {}) {
       case 'kurz':
         finish(c);
         return enter('erledigt');
-      default: // fahrer (Brief bleibt liegen) oder erledigt
+      default: // fahrer (Brief bleibt liegen) oder erledigt (Brief fällt ins Fach)
+        if (state.stage === 'erledigt') state.counts[c.kind]++;
         state.focus = null;
         state.caption = '';
         return touch();
