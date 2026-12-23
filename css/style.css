@@ -77,7 +77,7 @@ body[data-screen='start'] :is(.desk, .hud, .controls, .mute) { display: none; }
 .line__bus { width: 26px; height: 15px; border-radius: 4px; background: var(--yellow); box-shadow: 0 0 0 3px var(--ink); }
 
 .board__message { display: grid; grid-template-rows: 0fr; margin: 0 -20px; border-radius: 0 0 12px 12px; transition: grid-template-rows .22s ease-out; color: var(--yellow); font-size: 18px; font-weight: 600; text-align: center; overflow: hidden; }
-.board__message span { min-height: 0; overflow: hidden; padding: 0 16px; }
+.board__message span { text-wrap: balance; min-height: 0; overflow: hidden; padding: 0 16px; }
 .has-message .board__message { grid-template-rows: 1fr; }
 .has-message .board__message span { padding-block: 7px 9px; border-top: 1px solid #33473f; }
 .board__message[data-tone='gut'] { background: var(--lob); color: #fff; }
@@ -110,6 +110,13 @@ body[data-screen='start'] :is(.desk, .hud, .controls, .mute) { display: none; }
 .splat.is-on g:nth-child(2n) { animation-duration: 2.9s; }
 @keyframes wipe { 0%, 60% { visibility: visible; opacity: .94; } 100% { visibility: hidden; opacity: 0; } }
 @keyframes run { 0% { transform: translateY(-2px); } 30% { transform: none; } 100% { transform: translateY(16px); } }
+
+.honk { position: absolute; right: 16px; bottom: 16px; display: flex; align-items: center; gap: 10px; height: 56px; padding: 0 12px 0 16px; border-radius: 28px; background: var(--ink); color: var(--cream); pointer-events: auto; }
+.honk:hover { color: var(--yellow); }
+.honk:active { translate: 0 2px; }
+.honk svg { width: 32px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.honk kbd { min-width: 30px; padding: 4px 0 3px; border-radius: 5px; background: var(--cream); color: var(--ink); font: 700 16px/1.2 Archivo, sans-serif; text-align: center; box-shadow: 0 3px 0 #b8a98a; }
+.is-touch .honk { display: none; }
 
 .mute { position: absolute; top: 16px; right: 16px; width: 44px; height: 44px; border-radius: 50%; background: rgb(20 35 31 / .72); color: var(--cream); display: grid; place-items: center; z-index: 4; }
 .mute svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }

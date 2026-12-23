@@ -38,6 +38,7 @@ let askAt = Infinity; // Zeitpunkt der nächsten Rückfrage (Spielzeit)
 let finalQuestions = 0;
 let lastStage = '';
 let slowUntil = 0;
+let honked = false; // hat das Posthorn schon gefunden
 
 const clockText = (minutes) => {
   const m = Math.floor(START_MINUTE + minutes);
@@ -59,6 +60,7 @@ function onTap(name) {
     audio.toggle();
     setMuteLabel();
   } else if (name === 'horn' && mode === 'play') {
+    honked = true;
     round.sim.horn();
     audio.play('horn');
     scene.playNotes();
@@ -190,6 +192,7 @@ function hintFor(sim) {
   if (state.phase !== 'drive') return terminus;
   if (bus.s < 60 && bus.v < 5) return KEY.gas;
   if (bus.s < 130) return KEY.steer;
+  if (bus.s < 195 && !honked) return `Kühe und Kinder mögen Musik. ${KEY.horn}`;
   if (sim.cowsAhead()) return bus.v > 6 ? KEY.cows : `Kühe haben Vortritt. ${KEY.horn}`;
 
   const stop = sim.nextStop();

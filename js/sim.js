@@ -703,7 +703,7 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
       for (const p of state.people) if (p.role === 'kid') p.jump = true;
       emit('kids');
     } else if (Math.abs(KIDS.s - bus.s) < 48) useful = true;
-    if (!useful && !recently && ++stats.horns === 4) emit('horn');
+    if (!useful && !recently && bus.s > 200 && ++stats.horns === 4) emit('horn');
     return useful;
   }
 
