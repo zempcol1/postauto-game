@@ -176,7 +176,7 @@ export function createScene(canvas, { quality }) {
     } else {
       // Hoch genug, um über den Bus auf Kühe zu sehen, in der Galerie unter dem Dach.
       const roofed = b.s > GALLERY.from - 25 && b.s < GALLERY.to + 25;
-      goal = { back: 13 + b.v * 0.06, side: b.rear * 0.85, up: roofed ? 5.4 : 6.5, ahead: 12, aside: b.d * 0.6 + 0.2, height: 1.4 };
+      goal = { back: 13 + b.v * 0.06, side: b.rear * 0.85, up: roofed ? 5.4 : 6.5, ahead: 12, aside: b.d * 0.6 + 0.2 + b.psi * 7, height: 1.4 };
     }
     if (!camera_ || (mode === 'intro') !== camera_.intro) camera_ = { ...goal, shake: 0, intro: mode === 'intro' };
     for (const k of Object.keys(goal)) camera_[k] = damp(camera_[k], goal[k], k === 'side' || k === 'aside' ? 6 : 2, dt);

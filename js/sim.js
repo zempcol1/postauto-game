@@ -5,7 +5,9 @@ import {
 } from './route.js';
 
 const TOP_SPEED = 17; // m/s, etwa 60 km/h
-const SOFT_BRAKE = 3.2; // m/s², davon merkt der Kafi nichts
+const SOFT_BRAKE = 3.8; // m/s², davon merkt der Kafi nichts
+const COAST = 2.1; // so stark bremst der Bus, wenn man nur vom Gas geht
+const HELP_FROM = 80; // so viele Meter vor dem Halt hilft die Bremse beim Zielen
 const HARD_BRAKE = 8.5;
 const HARSH = 5; // ab hier schwappt es
 const CURVE_LIMIT = 4.7; // Querbeschleunigung, m/s²
@@ -43,7 +45,7 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
   state.stops[0].state = 'done';
 
   const minutes = () => state.time / SECONDS_PER_MINUTE;
-  const timers = { harsh: 0, curve: 0, coolHarsh: 0, coolCurve: 0, coolOff: 0, off: 0, press: 0, step: 0, idle: 0, car: 5, horn: -99, arrived: 0, arrivedAt: 0 };
+  const timers = { harsh: 0, curve: 0, coolHarsh: 0, coolCurve: 0, coolOff: 0, off: 0, press: 0, step: 0, hands: 0, idle: 0, car: 5, horn: -99, arrived: 0, arrivedAt: 0 };
   let cleaners = false;
   let gasWasFree = false;
   let approachHarsh = false;
@@ -51,7 +53,7 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
   let lastTraffic = -99;
   let tractorDelay = 0;
   let personId = 1;
-  let runnerStop = ['kehre', 'schulhaus', 'dorf'][Math.floor(random() * 3)];
+  let runnerStop = ['kehre', 'schulhaus'][Math.floor(random() * 2)];
 
   // --- Leute -------------------------------------------------------------
   const addPerson = (p) => {
@@ -467,13 +469,22 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
     const canDrive = state.phase === 'drive';
     const gas = canDrive && input.gas && !overrun && !input.brake && !input.stop;
     bus.gas = approach(bus.gas, gas ? 1 : 0, dt * 3);
-    const wanted = input.stop ? HARD_BRAKE : input.brake || overrun || !canDrive ? SOFT_BRAKE : 0;
-    bus.brake = approach(bus.brake, wanted, dt * (wanted > SOFT_BRAKE ? 60 : 12));
-    bus.braking = wanted > 0;
+    let wanted = input.stop ? HARD_BRAKE : input.brake || overrun || !canDrive ? SOFT_BRAKE : 0;
+    // Haltehilfe: Wer vor einem Halt die Bremse gedrückt hält, rollt genau auf
+    // die Markierung. Zu früh bremsen macht nichts, zu spät hilft sie nicht mehr.
+    const stop = canDrive && input.brake && !input.stop ? nextStop() : null;
+    const gap = stop ? stop.s - bus.s : -1;
+    if (gap > 0.3 && gap < HELP_FROM) {
+      const ideal = Math.max(1.6, Math.sqrt(2 * 2.4 * gap));
+      wanted = bus.v > ideal ? clamp((bus.v * bus.v) / (2 * gap), 1.5, SOFT_BRAKE) : 0;
+    }
+    bus.brake = approach(bus.brake, wanted, dt * (wanted > SOFT_BRAKE ? 60 : 14));
+    bus.braking = input.brake || input.stop || wanted > 0;
+    const rolling = gap > 0.3 && gap < HELP_FROM && !wanted; // rollt zur Markierung aus
 
     const before = bus.v;
     let a = bus.gas * 3 * (1 - (bus.v / TOP_SPEED) ** 2);
-    if (bus.v > 0.05) a -= 0.35 + (gas ? 0 : 0.35) + (bus.offroad ? 1.6 : 0) + road.grade * 2.6;
+    if (bus.v > 0.05) a -= (gas ? 0.35 : rolling || wanted ? 0.1 : COAST) + (bus.offroad ? 1.6 : 0) + road.grade * 2.6;
     bus.v = clamp(bus.v + a * dt, 0, TOP_SPEED + 2);
     if (wanted) bus.v = Math.max(0, bus.v - bus.brake * dt);
     const real = dt > 0 ? (bus.v - before) / dt : 0;
@@ -484,11 +495,20 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
     const steer = (input.right ? 1 : 0) - (input.left ? 1 : 0);
     bus.steer = approach(bus.steer, steer, dt * 8);
     bus.lateral = -road.kappa * bus.v * bus.v; // zieht nach aussen
-    let angle = bus.steer * Math.min(0.24, 3 / Math.max(bus.v, 1));
-    // Ohne Lenken hält der Bus von selbst die eigene Spur.
-    if (!steer && Math.abs(bus.d - LANE) < 1.8) angle += clamp((LANE - bus.d) * 0.06, -0.06, 0.06);
+    // In einer Kurve gehört das Einlenken dazu: Mitlenken hält die Spur, nicht
+    // lenken trägt den Bus langsam nach aussen, Gegenlenken wirkt voll.
+    const bend = clamp(road.kappa * 45, -1, 1) * Math.min(1, bus.v / 6);
+    const along = bus.steer * Math.sign(bend) > 0 ? bend * 0.95 * Math.abs(bus.steer) : 0;
+    let angle = (bus.steer - along) * Math.min(0.24, 3 / Math.max(bus.v, 1));
+    timers.hands = steer ? 0 : timers.hands + dt;
+    if (!steer) angle -= bend * 0.035;
+    // Wer länger nicht lenkt, wird sanft in die eigene Spur zurückgeführt.
+    if (timers.hands > 0.8 && Math.abs(bus.d - LANE) < 1.6) angle += clamp((LANE - bus.d) * 0.05, -0.05, 0.05);
     // Zu schnell in der Kurve schiebt es ihn nach aussen.
     angle += Math.sign(bus.lateral) * Math.min(0.2, Math.max(0, Math.abs(bus.lateral) - 3.2) * 0.03);
+    // Am Strassenrand richtet sich der Bus auf, statt schräg am Rand zu schleifen.
+    const room = angle > 0 ? EDGE - bus.d : bus.d + EDGE;
+    angle *= clamp(room / 1.3, 0, 1);
     const turn = (angle - bus.psi) * Math.min(1, dt * Math.min(11, bus.v * 1.8));
     bus.psi += turn;
     bus.rear = clamp(bus.rear + Math.sin(bus.psi) * bus.v * dt, -EDGE, EDGE);
