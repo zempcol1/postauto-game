@@ -112,9 +112,9 @@ export const TYPES = {
     topic: 'Fahrstil',
     route: onlyDriverKnows,
     texts: [
-      'Ihr Bus hat das Flöckli {{angestupst}}! Es geht ihr gut, aber sie ist {{beleidigt}} und gibt heute {{keine Milch}}.',
+      'Ihr Bus hat meine Kuh Flöckli {{angestupst}}! Es geht ihr gut, aber sie ist {{beleidigt}} und gibt heute {{keine Milch}}.',
     ],
-    prompt: 'Flöckli ist unverletzt, aber beleidigt. Was sagst du dazu?',
+    prompt: 'Du hast die Kuh Flöckli angestupst. Sie ist unverletzt, aber beleidigt. Was sagst du dazu?',
     options: [
       { text: 'Ich war zu schnell für die Weide. Entschuldigung an Flöckli.', honest: true },
       { text: 'Ich habe das Posthorn benutzt, sie ging nicht weg.', check: 'horn', yes: 'Das Posthorn ist im ganzen Tal gehört worden.', no: 'Im Tal hat niemand ein Posthorn gehört.' },
@@ -284,7 +284,7 @@ export const TYPES = {
     kind: 'lob',
     topic: 'Freundlichkeit',
     route: praise,
-    texts: ['{{Merci fürs Warten.}} Flöckli und die anderen Damen {{lassen grüssen}}.'],
+    texts: ['{{Merci fürs Warten.}} Die Kuh Flöckli und ihre Kolleginnen {{lassen grüssen}}.'],
   },
   trainCaught: {
     kind: 'lob',

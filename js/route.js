@@ -175,12 +175,11 @@ export const STOPS = [
   { id: 'chueweid', name: 'Chueweid', short: 'Chueweid', s: 370, due: 5, waiting: 3, alight: 0 },
   { id: 'kehre', name: 'Spitzkehre', short: 'Spitzkehre', s: 850, due: 9.5, waiting: 2, alight: 1 },
   { id: 'schulhaus', name: 'Schulhaus', short: 'Schulhaus', s: 1340, due: 14.5, waiting: 4, alight: 2 },
-  { id: 'dorf', name: 'Unterchäswil, Dorf', short: 'Dorf', s: 1735, due: 19.5, waiting: 3, alight: 1 },
-  { id: 'bahnhof', name: 'Hauptbahnhof', short: 'Hauptbahnhof', s: 2210, due: 24, waiting: 0, alight: 99 },
+  { id: 'bahnhof', name: 'Hauptbahnhof', short: 'Hauptbahnhof', s: 2210, due: 23, waiting: 0, alight: 99 },
 ];
 
 // Abfahrt der S-Bahn, Fahrplanminuten nach dem Start. Bis dahin wartet sie am Perron.
-export const TRAIN_DEPARTS = 26;
+export const TRAIN_DEPARTS = 25;
 
 export const COWS = [{ s: 545 }, { s: 1455 }];
 export const KIDS = { s: 1275, d: 7.5 };
