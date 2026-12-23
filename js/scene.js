@@ -201,7 +201,7 @@ export function createScene(canvas, { quality }) {
       // Die Kamera schwenkt mit etwas Verzögerung hinter den Bus, wie jemand, der hinterherfährt.
       const back = 13 + b.v * 0.06;
       const swing = heading * 0.75;
-      goal = { back, side: b.d * 0.85 - swing * back, up: roofed ? 5.4 : 6.5, ahead: 12, aside: b.d * 0.75 + 0.2 + swing * 12, height: 1.4 };
+      goal = { back, side: b.d * 0.85 - swing * back, up: roofed ? 5.4 : 6.5, ahead: 12, aside: b.d * 0.75 + 0.2 + swing * 12 - at(b.s).kappa * 75, height: 1.4 };
     }
     if (!camera_ || (mode === 'intro') !== camera_.intro) camera_ = { ...goal, shake: 0, intro: mode === 'intro' };
     for (const k of Object.keys(goal)) camera_[k] = damp(camera_[k], goal[k], k === 'side' || k === 'aside' ? 9 : 2, dt);

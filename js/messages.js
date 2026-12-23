@@ -169,7 +169,7 @@ export const TYPES = {
     topic: 'Haltestelle',
     route: onlyDriverKnows,
     texts: [
-      '{{Türe zu, direkt vor meiner Nase.}} Ein Fuss war schon drin, der Rest {{steht noch bei}} «%stop%».',
+      '{{Türe zu, direkt vor meiner Nase.}} Ein Fuss war schon drin, der Rest von mir {{steht noch bei}} «%stop%».',
     ],
     prompt: 'Bei «%stop%» sind Leute stehen geblieben. Was war los?',
     options: [
