@@ -44,7 +44,7 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
     delay: 0, plan: STOPS[0].s, boardedNow: 5,
     bus, stats,
     stops: STOPS.map((stop) => ({ ...stop, state: 'open' })),
-    people: [], cows: [], cars: [], tractor: null, mud: MUD.map((m, i) => ({ ...m, seed: i + 1, hit: false })),
+    people: [], cows: [], cars: [], tractor: null, mud: MUD.map((m, i) => ({ ...m, seed: i * 3 + 2, hit: false })),
     train: { s: TRAIN_STOP, doors: 1, visible: true },
     current: null, // Haltestelle, an der wir gerade stehen
     stopPhase: '',
