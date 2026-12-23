@@ -40,6 +40,13 @@ const DASH = `
   </svg>
 </div>`;
 
+// Am Computer zeigt der Knopf auch gleich die Taste. Auf dem Handy gibt es eigene Tasten.
+const HORN = `
+<button type="button" class="honk" data-control="horn" aria-label="Posthorn, Taste H" title="Posthorn">
+  <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 9h16a6.5 6.5 0 1 1-6.5 6.5C12.5 11.8 15 9.5 19 9.5c4 0 6-1.5 10-5.5v13c-3-3-5-4-8-4.3"/></svg>
+  <kbd>H</kbd>
+</button>`;
+
 /** Schreibt nur, wenn sich der Wert ändert. */
 function writer(apply) {
   let last;
@@ -63,7 +70,7 @@ export function createHud(root) {
   const board = html(BOARD);
   const dash = html(DASH);
   const splat = html(SPLAT);
-  root.replaceChildren(splat, board, dash);
+  root.replaceChildren(splat, board, dash, html(HORN));
   const $ = (selector) => root.querySelector(selector);
 
   const line = $('.line');
