@@ -68,32 +68,43 @@ export function hornTexture() {
   });
 }
 
+/** Schrift aus Leuchtpunkten in Bernstein, füllt das Rechteck ab 0/0. */
+function ledText(ctx, text, w, h) {
+  ctx.fillStyle = '#0d0f0e';
+  ctx.fillRect(0, 0, w, h);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#ffb030';
+  ctx.font = `700 ${Math.round(h * 0.88)}px Archivo, Arial, sans-serif`;
+  ctx.fillText(text, w / 2, h * 0.54, w * 0.95);
+  // Feines Raster, von weitem darf es die Schrift nicht verdunkeln
+  ctx.fillStyle = 'rgba(13, 15, 14, 0.4)';
+  for (let x = 0; x < w; x += 6) ctx.fillRect(x, 0, 1.4, h);
+  for (let y = 0; y < h; y += 6) ctx.fillRect(0, y, w, 1.4);
+}
+
 /** Ausschnitte der Schildertextur als [u0, v0, u1, v1]. */
-export const SIGN = { ziel: [0, 0.5, 1, 1], schild: [0, 0, 1, 0.46] };
+export const SIGN = { ziel: [0, 80 / 256, 1, 1], schild: [0, 0, 304 / 1024, 72 / 256] };
+export const ZIEL_ASPECT = 1024 / 176;
 
 export function signTexture() {
-  return canvasTexture(512, 256, (ctx, w) => {
-    // Zielanzeige: Leuchtpunkte in Bernstein
-    ctx.fillStyle = '#0d0f0e';
-    ctx.fillRect(0, 0, w, 128);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#ffa51f';
-    ctx.font = '700 104px Archivo, Arial, sans-serif';
-    ctx.fillText('Bahnhof', w / 2, 68, w - 40);
-    ctx.fillStyle = 'rgba(13, 15, 14, 0.55)';
-    for (let i = 0; i < w; i += 5) ctx.fillRect(i, 0, 1.4, 128);
-    for (let i = 0; i < 128; i += 5) ctx.fillRect(0, i, w, 1.4);
+  return canvasTexture(1024, 256, (ctx, w, h) => {
+    ledText(ctx, 'Hauptbahnhof', w, 176);
     // Kontrollschild mit erfundenem Kanton
+    ctx.translate(0, h - 72);
     ctx.fillStyle = '#dfe0da';
-    ctx.fillRect(0, 138, w, 118);
-    ctx.strokeStyle = '#1c2321';
-    ctx.lineWidth = 6;
-    ctx.strokeRect(5, 143, w - 10, 108);
-    ctx.fillStyle = '#1c2321';
-    ctx.font = '700 96px Archivo, Arial, sans-serif';
-    ctx.fillText('OC · 1906', w / 2, 201, w - 50);
+    ctx.fillRect(0, 0, 304, 72);
+    ctx.strokeStyle = ctx.fillStyle = '#1c2321';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(3, 3, 298, 66);
+    ctx.font = '700 58px Archivo, Arial, sans-serif';
+    ctx.fillText('OC · 1906', 152, 39, 270);
   });
+}
+
+/** Linienanzeige der S-Bahn. */
+export function lineTexture() {
+  return canvasTexture(256, 128, (ctx, w, h) => ledText(ctx, 'S4', w, h));
 }
 
 /** Weicher runder Lichtschein, wird über die Materialfarbe eingefärbt. */
