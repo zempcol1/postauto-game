@@ -76,7 +76,6 @@ export function createRound({ random = Math.random, onEvent = () => {} } = {}) {
       coffee: sim.state.bus.coffee,
       cases: desk.cases,
       counts: desk.state.counts,
-      handled: desk.state.handled,
     });
 
   return { sim, desk, update, report };
