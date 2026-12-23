@@ -1,6 +1,6 @@
-# Bitte festhalten!
+# Festhalten!
 
-*"Please hold on!"* See how stressful a day in a Swiss Postauto can be when you are the one behind the wheel.
+*"Festhalten!"* See how stressful a day in a Swiss Postauto can be when you are the one behind the wheel.
 
 The S-Bahn won't wait, there are cows on the road, the coffee is sloshing in the back, and someone is still running for the bus. Drive well and you get praise. Drive badly and you get complaints, and you can watch live what customer service does with them.
 
@@ -20,4 +20,4 @@ Tip: brake gently and there will still be coffee in the cup when you arrive.
 
 ---
 
-Unofficial game, not made by PostAuto AG.
+Unofficial game, not made by or associated with PostAuto AG at all.
