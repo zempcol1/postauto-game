@@ -20,11 +20,17 @@ Tip: brake gently and there will still be coffee in the cup when you arrive.
 
 ## Under the hood
 
-I built this to try out [Three.js](https://threejs.org) and to see how far a game gets on a purely static page.
+A small experiment: trying out [Three.js](https://github.com/mrdoob/three.js), finding out how far a purely static page can go, and practising a bit of game design.
 
-- **No server, no framework, no build step.** Just HTML, CSS and plain JavaScript modules.
-- **No 3D model files, no images, no recordings.** The bus, the cows and the landscape are built in code, and the browser makes the sounds itself with the Web Audio API.
-- **Biggest lesson:** a bus that simply turns around its middle feels like a box on ice. It only felt like a bus once the rear axle followed the front wheels.
+- **No server, no build step.** Just HTML, CSS and plain JavaScript modules.
+- **No 3D model files, no images.** The bus, the cows and the landscape are built in code.
+
+Lessons learned:
+
+- A bus that turns around its middle feels like a box on ice. The rear axle has to follow the front wheels.
+- Speed, braking and steering got good by playing, not by planning.
+- The start screen got better with everything that was taken away.
+- A static page is enough for 3D, sound and the whole game logic.
 
 ---
 
