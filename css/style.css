@@ -1,4 +1,4 @@
-/* Bitte festhalten!
+/* Festhalten!
    Draussen ein Reiseplakat, drinnen ein Schreibtisch aus Holz mit grüner Unterlage. */
 
 @font-face { font-family: Archivo; src: url(../fonts/archivo.woff2) format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
@@ -200,9 +200,8 @@ body:is([data-screen='question'], [data-screen='answer'], [data-screen='report']
 .button:active { translate: 0 2px; }
 
 .screen--start { display: flex; flex-direction: column; justify-content: space-between; color: var(--cream); }
-.poster__title { padding: 5vh 5vw 0; font: 400 min(10.4vw, 21vh)/.9 var(--poster); letter-spacing: -.01em; white-space: nowrap; }
+.poster__title { padding: 5vh 5vw 0; font: 400 min(14.5vw, 20vh)/.9 var(--poster); letter-spacing: -.01em; white-space: nowrap; }
 .poster__title span { display: inline-block; animation: brake .75s cubic-bezier(.2, 1.5, .4, 1) both; transform-origin: 0 100%; }
-.poster__title span + span { animation-delay: .08s; }
 @keyframes brake { from { transform: translateX(-5%) skewX(14deg); } 45% { transform: translateX(1.6%) skewX(-9deg); } to { transform: none; } }
 .poster__foot { display: flex; align-items: center; justify-content: space-between; gap: 20px 40px; padding: 24px 5vw max(24px, env(safe-area-inset-bottom)); background: var(--spruce); }
 .poster__text { font-size: clamp(19px, 2vw, 26px); line-height: 1.25; font-weight: 600; text-wrap: balance; }
@@ -303,8 +302,7 @@ body:is([data-screen='question'], [data-screen='answer'], [data-screen='report']
   .screen--question, .screen--answer { right: 0; place-items: end center; }
   .form { padding: 18px 18px 20px; }
   .form__prompt { font-size: 20px; }
-  .poster__title { padding: 8vh 22px 0; font-size: 15.4vw; }
-  .poster__title span { display: block; }
+  .poster__title { padding: 10vh 22px 0; font-size: 14.6vw; }
   .poster__foot { flex-direction: column; align-items: stretch; padding: 20px 22px max(22px, env(safe-area-inset-bottom)); }
 }
 
@@ -344,7 +342,7 @@ body:is([data-screen='question'], [data-screen='answer'], [data-screen='report']
   .form__prompt { font-size: 17px; }
   .form__answers { gap: 6px; margin-top: 10px; }
   .answer { min-height: 44px; padding: 9px 12px; font-size: 15px; }
-  .poster__title { padding-top: 4vh; font-size: min(9vw, 21vh); }
+  .poster__title { padding-top: 4vh; font-size: min(13vw, 21vh); }
   .poster__foot { padding-block: 14px max(14px, env(safe-area-inset-bottom)); }
   .poster__foot .button { min-height: 52px; }
   .poster__note { margin-top: 3px; font-size: 13px; }

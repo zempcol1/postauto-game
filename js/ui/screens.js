@@ -60,7 +60,7 @@ export function createScreens(root) {
   function start({ best } = {}, onStart) {
     const screen = el('section');
     const title = heading('h1', 'poster__title', '');
-    title.append(el('span', '', 'Bitte'), ' ', el('span', '', 'festhalten!'));
+    title.append(el('span', '', 'Festhalten!'));
     const text = el('div');
     text.append(el('p', 'poster__text', 'Bring alle rechtzeitig zur S-Bahn. Und verschütte den Kafi nicht.'));
     if (best) text.append(el('small', 'poster__note', `Deine Bestnote: ${mark(best)}`));
