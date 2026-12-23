@@ -92,6 +92,7 @@ export function createDesk({ random = Math.random, onDone = () => {} } = {}) {
         return enter('erledigt');
       default: // fahrer (Brief bleibt liegen) oder erledigt
         state.focus = null;
+        state.caption = '';
         return touch();
     }
   }

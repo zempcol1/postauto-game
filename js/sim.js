@@ -403,6 +403,7 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
       bus.doors = approach(bus.doors, 0, dt * 2.6);
       if (bus.doors === 0) {
         state.phase = 'drive';
+        state.stopPhase = '';
         state.current = null;
       }
     }
