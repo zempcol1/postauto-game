@@ -218,7 +218,7 @@ export const TYPES = {
   splash: {
     kind: 'beschwerde',
     topic: 'Sauberkeit',
-    route: always('kurz', 'Reinigungsteam', 'Hier hilft ein Lappen, keine Stellungnahme.', 'Das Reinigungsteam kommt zum nächsten Halt.'),
+    route: always('kurz', 'Putzauftrag', 'Hier hilft ein Lappen, keine Stellungnahme.', 'Eimer und Bürste stehen neben dem Sitz.'),
     texts: [
       'War der Bus einmal gelb? Man sieht es {{vor lauter Dreck}} nicht mehr.',
       'Durch mein Fenster sah man {{nur Matsch}}. Die Alpen sollen auch schön sein. {{Schade ums Billett.}}',

@@ -34,23 +34,23 @@ const CHILDREN = [
   { skin: 1, hair: 'schwarz', head: ['wollmuetze', '#c8321f'], top: '#f1ece0', bottom: 'hose', legs: '#4d6b3c', shoes: '#33261f', extras: ['thek:#3f9a6a'] },
 ];
 
-const WORKER = {
-  skin: 1, hair: 'braun', head: ['kappe', '#e2572b'], top: '#3b5566', bottom: 'hose', legs: '#33424d',
-  shoes: '#23282a', wide: 1.08, extras: ['weste', 'eimer', 'mopp'],
+const DRIVER = {
+  skin: 1, hair: 'braun', head: ['kappe', '#1c2321'], top: '#dfeaf0', bottom: 'hose', legs: '#26323b',
+  shoes: '#1c1a1a', wide: 1.05, extras: ['krawatte:#ffcc00', 'eimer', 'buerste'],
 };
 
-/** Figur mit etwa 1.7 m (Kind 1.25 m). worker: Reinigung mit Eimer und Mopp. */
-export function createPerson({ seed = 1, child = false, worker = false } = {}) {
+/** Figur mit etwa 1.7 m (Kind 1.25 m). driver: Chauffeur mit Eimer und Bürste. */
+export function createPerson({ seed = 1, child = false, driver = false } = {}) {
   const list = child ? CHILDREN : ADULTS;
   const index = Math.abs(Math.floor(seed)) % list.length;
-  const kind = worker ? 'worker' : `${child ? 'child' : 'adult'}${index}`;
-  const parts = once(`person-${kind}`, () => buildParts(worker ? WORKER : list[index], child));
+  const kind = driver ? 'driver' : `${child ? 'child' : 'adult'}${index}`;
+  const parts = once(`person-${kind}`, () => buildParts(driver ? DRIVER : list[index], child));
   const { hip, shoulder, armX, legX } = parts;
 
   const group = new THREE.Group();
   const rig = new THREE.Group(); // wippt beim Gehen
   // Kleine Grössenunterschiede, damit zwei gleiche Typen nicht gleich wirken.
-  rig.scale.setScalar(worker ? 1 : 0.96 + random(seed + 77)() * 0.09);
+  rig.scale.setScalar(driver ? 1 : 0.96 + random(seed + 77)() * 0.09);
   group.add(rig);
   const add = (geometry, x, y) => {
     const m = mesh(geometry);
@@ -65,12 +65,14 @@ export function createPerson({ seed = 1, child = false, worker = false } = {}) {
 
   let step = 0; // Ausschlag -1..1
   let lift = 0; // Winken 0..1
+  let scrubbing = false;
   let clock = 0;
   const pose = () => {
     legs[0].rotation.x = step * 0.62;
     legs[1].rotation.x = -step * 0.62;
     armL.rotation.set(-step * parts.swingL, 0, -0.1);
-    armR.rotation.set(step * parts.swingR * (1 - lift), 0, 0.1 + lift * (2.55 + Math.sin(clock * 9) * 0.38));
+    if (scrubbing) armR.rotation.set(1.75 + Math.sin(clock * 15) * 0.42, 0, Math.sin(clock * 6) * 0.2);
+    else armR.rotation.set(step * parts.swingR * (1 - lift), 0, 0.1 + lift * (2.55 + Math.sin(clock * 9) * 0.38));
   };
   pose();
 
@@ -80,6 +82,12 @@ export function createPerson({ seed = 1, child = false, worker = false } = {}) {
     walk(phase, amount) {
       step = Math.sin(phase) * amount;
       rig.position.y = Math.abs(Math.cos(phase)) * 0.045 * amount;
+      pose();
+    },
+    /** Rechter Arm nach vorne und schrubben. time in Sekunden. */
+    scrub(on, time) {
+      scrubbing = on;
+      clock = time;
       pose();
     },
     /** Rechter Arm hoch und winken. time in Sekunden. */
@@ -301,21 +309,16 @@ const EXTRAS = {
     body.push(tube(0.095, 0.1, 0.05, 8, '#b08a3c', 'y', 0, top - 0.33, z));
     body.push(beam([-0.16, top - 0.45, -depth / 2 - 0.005], [0.14, top, -depth / 2 - 0.005], 0.022, '#2d2a2e', 4));
   },
-  weste({ body, width, depth, hip, top }) {
-    const h = top - hip;
-    body.push(taper(width * 1.07, h, depth * 1.12, width * 0.9, depth * 0.95, '#f26a21', 0, hip + h / 2 + 0.01, 0));
-    for (const y of [0.14, 0.3]) body.push(taper(width * 1.075, 0.055, depth * 1.13, width * 1.05, depth * 1.1, '#f4f1e4', 0, hip + y, 0));
-  },
   eimer(c) {
     const y = -c.reach - 0.3;
     c.armL.push(tube(0.16, 0.12, 0.26, 10, '#3a7fb0', 'y', -0.03, y, 0), tube(0.145, 0.145, 0.01, 10, '#d5e9ea', 'y', -0.03, y + 0.128, 0));
     c.armL.push(beam([-0.03, y + 0.12, -0.15], [-0.03, -c.reach, 0], 0.01, '#7f8682', 4), beam([-0.03, y + 0.12, 0.15], [-0.03, -c.reach, 0], 0.01, '#7f8682', 4));
     c.swingL = 0.25;
   },
-  mopp(c) {
-    // Stiel steht neben der Hand, Fransen nach oben: so sieht man ihn von weitem.
-    c.armR.push(beam([0.03, -c.reach - 0.62, -0.06], [0.03, 0.62, -0.06], 0.02, '#c9a878', 5));
-    c.armR.push(box(0.2, 0.06, 0.09, '#3a7fb0', 0.03, 0.62, -0.06), taper(0.22, 0.2, 0.16, 0.34, 0.24, '#eef0ea', 0.03, 0.75, -0.06));
-    c.swingR = 0.18;
+  // Stielbürste, verlängert den Arm: gesenkt beim Rennen, vor dem Körper beim Schrubben.
+  buerste(c) {
+    c.armR.push(beam([0, -c.reach + 0.12, -0.03], [0, -c.reach - 0.46, -0.03], 0.02, '#c9a878', 5));
+    c.armR.push(box(0.36, 0.05, 0.13, '#2366ac', 0, -c.reach - 0.46, -0.03), box(0.34, 0.08, 0.11, '#f4f1e4', 0, -c.reach - 0.52, -0.03));
+    c.swingR = 0.35;
   },
 };

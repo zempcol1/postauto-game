@@ -3,6 +3,9 @@ import { el, html } from './dom.js';
 
 const DIAL_MAX = 80; // km/h am Ende der Skala
 const TOAST_MS = 2600;
+// Kafi-Glas in Einheiten der Zeichnung: oberer Rand, halbe Breite, Füllhöhe.
+const CUP = { rim: 16, half: 23, full: 21.5, floor: 82 };
+const DEG = 180 / Math.PI;
 
 const BOARD = `
 <div class="board">
@@ -29,10 +32,11 @@ const DASH = `
     <defs><clipPath id="kafi-glas"><path d="M14 16h46l-4 62a7 7 0 0 1-7 6H25a7 7 0 0 1-7-6z"/></clipPath></defs>
     <path class="kafi__handle" d="M58 30h9a14 14 0 0 1 0 28H56"/>
     <path class="kafi__glass" d="M14 16h46l-4 62a7 7 0 0 1-7 6H25a7 7 0 0 1-7-6z"/>
-    <g clip-path="url(#kafi-glas)"><g class="kafi__level"><rect class="kafi__coffee" x="-30" width="140" height="120"/><rect class="kafi__foam" x="-30" width="140" height="6"/></g></g>
+    <g clip-path="url(#kafi-glas)"><g class="kafi__level"><rect class="kafi__coffee" x="-90" width="180" height="180"/><rect class="kafi__foam" x="-90" width="180" height="6"/></g></g>
     <path class="kafi__rim" d="M14 16h46l-4 62a7 7 0 0 1-7 6H25a7 7 0 0 1-7-6z"/>
     <ellipse class="kafi__saucer" cx="38" cy="89" rx="36" ry="5"/>
-    <g class="kafi__drops"><circle cx="8" cy="12" r="4"/><circle cx="66" cy="8" r="5"/><circle cx="74" cy="20" r="3"/></g>
+    <ellipse class="kafi__puddle" cx="38" cy="88.5" rx="0" ry="3"/>
+    <g class="kafi__drops"><circle cx="10" cy="14" r="5"/><circle cx="3" cy="9" r="3.5"/><circle cx="14" cy="6" r="3"/><circle cx="6" cy="18" r="4"/></g>
   </svg>
 </div>`;
 
@@ -77,8 +81,11 @@ export function createHud(root) {
   const setKafi = writer((v) => {
     $('.kafi').setAttribute('aria-label', `Kafi, noch ${v} % voll`);
     $('.kafi').classList.toggle('is-low', v < 35);
+    $('.kafi__puddle').setAttribute('rx', (Math.sqrt(1 - v / 100) * 32).toFixed(1));
   });
-  let coffeeBefore = 1;
+  let tilt = 0; // Grad, positiv = rechts hoch
+  let wasSpilling = false;
+  let lastUpdate = performance.now();
 
   let hintText = null;
   let toastUntil = 0;
@@ -91,6 +98,27 @@ export function createHud(root) {
     if (!text) return; // Text stehen lassen, bis die Zeile zugeklappt ist
     message.dataset.tone = tone;
     message.firstElementChild.textContent = text;
+  }
+
+  // Der Kafi läuft genau dann aus, wenn er auch im Bild über den Rand kommt.
+  function moveCoffee({ coffee, slosh, spilling }) {
+    const now = performance.now();
+    const dt = Math.min(0.1, (now - lastUpdate) / 1000);
+    lastUpdate = now;
+    const top = CUP.floor - coffee * (CUP.floor - CUP.full);
+    const brim = Math.atan((top - CUP.rim) / CUP.half) * DEG; // ab hier läuft es über
+    const side = slosh < 0 ? -1 : 1;
+    const goal = spilling ? side * (brim + 7) : Math.max(1.5 - brim, Math.min(brim - 1.5, slosh * 40));
+    tilt += (goal - tilt) * Math.min(1, dt * (spilling ? 30 : 14));
+    setLevel(`translate(38 ${top.toFixed(1)}) rotate(${(-tilt).toFixed(1)})`);
+    setKafi(Math.round(coffee * 100));
+    if (spilling && !wasSpilling) {
+      drops.setAttribute('transform', side < 0 ? '' : 'translate(74 0) scale(-1 1)');
+      drops.classList.remove('is-flying');
+      drops.getBoundingClientRect(); // Animation neu starten
+      drops.classList.add('is-flying');
+    }
+    wasSpilling = spilling;
   }
 
   return {
@@ -111,15 +139,7 @@ export function createHud(root) {
         dots[i].write(stop.state);
       });
       setSpeed(state.speed);
-      const top = 80 - state.coffee * 54;
-      setLevel(`rotate(${(state.slosh * 40).toFixed(1)} 38 ${top.toFixed(1)}) translate(0 ${top.toFixed(1)})`);
-      setKafi(Math.round(state.coffee * 100));
-      if (state.coffee < coffeeBefore - 0.05) {
-        drops.classList.remove('is-flying');
-        drops.getBoundingClientRect(); // Animation neu starten
-        drops.classList.add('is-flying');
-      }
-      coffeeBefore = state.coffee;
+      moveCoffee(state);
       if (performance.now() > toastUntil) show(hintText, 'hinweis');
     },
     hint(text) {
