@@ -400,8 +400,11 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
       jolt(0.1);
       emit('offroad', context());
     }
-    // Was überschwappt, läuft in einem Schwall aus.
-    const gone = Math.min(bus.spill, dt * 0.5);
+    // Was überschwappt, läuft in einem Schwall aus. Solange voll gebremst wird,
+    // läuft es weiter: Aus Tempo 60 bis zum Stillstand kostet das gut den halben Becher.
+    const pouring = timers.harsh > 0.18;
+    if (pouring) bus.spill = Math.min(bus.coffee, Math.max(bus.spill, 0.06));
+    const gone = Math.min(bus.spill, dt * (pouring ? 0.3 : 0.5));
     bus.spill -= gone;
     bus.coffee = Math.max(0, bus.coffee - gone);
     // Der Kafi ist ein gedämpftes Pendel.
