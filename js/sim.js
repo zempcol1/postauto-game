@@ -4,13 +4,15 @@ import {
   at, STOPS, COWS, KIDS, MUD, TRACTOR, RAIL, TRAIN_DEPARTS, SECONDS_PER_MINUTE, LANE,
 } from './route.js';
 
-const TOP_SPEED = 23; // m/s, etwa 83 km/h
+const TOP_SPEED = 17; // m/s, etwa 60 km/h
 const SOFT_BRAKE = 3.2; // m/s², davon merkt der Kafi nichts
 const HARD_BRAKE = 8.5;
 const HARSH = 5; // ab hier schwappt es
 const CURVE_LIMIT = 4.7; // Querbeschleunigung, m/s²
 const EDGE = 4.3; // weiter kommt der Bus nicht zur Seite
 const DOOR = 3.6; // Vordertüre vor der Busmitte
+const AXLE = 2.55; // Hinterachse hinter der Busmitte, um sie dreht der Bus
+const DRY_SPEED = 8.5; // bis etwa 30 km/h spritzt nichts
 const BUS_HALF = 5.25;
 const TRAIN_STOP = 2210; // Zugmitte am Perron
 
@@ -19,13 +21,13 @@ const approach = (v, target, step) => (v < target ? Math.min(target, v + step) :
 
 export function createSim({ random = Math.random, emit = () => {} } = {}) {
   const bus = {
-    s: STOPS[0].s, d: LANE, v: 0, psi: 0, steer: 0,
+    s: STOPS[0].s, d: LANE, rear: LANE, v: 0, psi: 0, steer: 0, sway: 0,
     gas: 0, brake: 0, accel: 0, lateral: 0,
     dirt: 0, coffee: 1, slosh: 0, sloshV: 0, doors: 0, braking: false, offroad: false,
   };
   const stats = {
     brakes: 0, curves: 0, offroad: 0, hits: 0, missed: 0, left: 0, overshoot: 0, runnerLeft: 0,
-    delays: [], dirtAtStops: [], boarded: 0, expected: 0, horns: 0, trainCaught: false, early: 0,
+    delays: [], dirtAtStops: [], boarded: 0, expected: 0, horns: 0, trainCaught: false,
   };
   const state = {
     time: 0, // Sekunden seit Abfahrt
@@ -34,14 +36,14 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
     bus, stats,
     stops: STOPS.map((stop) => ({ ...stop, state: 'open' })),
     people: [], cows: [], cars: [], tractor: null, mud: MUD.map((m, i) => ({ ...m, seed: i + 1, hit: false })),
-    train: { s: RAIL.from - 80, doors: 0, visible: false },
+    train: { s: TRAIN_STOP, doors: 1, visible: true },
     current: null, // Haltestelle, an der wir gerade stehen
     stopPhase: '',
   };
   state.stops[0].state = 'done';
 
   const minutes = () => state.time / SECONDS_PER_MINUTE;
-  const timers = { harsh: 0, curve: 0, coolHarsh: 0, coolCurve: 0, coolOff: 0, off: 0, press: 0, step: 0, idle: 0, car: 5, horn: -99, arrived: 0 };
+  const timers = { harsh: 0, curve: 0, coolHarsh: 0, coolCurve: 0, coolOff: 0, off: 0, press: 0, step: 0, idle: 0, car: 5, horn: -99, arrived: 0, arrivedAt: 0 };
   let cleaners = false;
   let gasWasFree = false;
   let approachHarsh = false;
@@ -119,8 +121,10 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
   }
 
   // --- Kühe --------------------------------------------------------------
-  // Ziemlich sicher bei der ersten Weide, manchmal auch bei der zweiten.
-  const herds = COWS.filter((_, i) => i === 0 || random() < 0.45).map((h, n) => {
+  // Immer bei der ersten Weide. Nach dem Schulhaus kommt entweder die zweite
+  // Herde oder der Traktor, nie beides.
+  const withTractor = random() < 0.5;
+  const herds = COWS.filter((_, i) => i === 0 || !withTractor).map((h, n) => {
     const from = random() < 0.5 ? -1 : 1;
     const cows = [0, 1, 2].map((i) => ({
       seed: n * 3 + i + 1, s: h.s + (random() - 0.5) * 2 + i * 1.9 - 1.9, d: from * (7.5 + i * 1.7), from, phase: random() * 6, walk: 0, rush: 0,
@@ -132,7 +136,7 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
   function updateCows(dt) {
     for (const herd of herds) {
       const dist = herd.s - bus.s;
-      if (!herd.active && !herd.done && dist < 105 && dist > 0) {
+      if (!herd.active && !herd.done && dist < 95 && dist > 0) {
         herd.active = true;
         emit('cowsAhead');
       }
@@ -182,13 +186,13 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
   // --- Verkehr -----------------------------------------------------------
   function updateTraffic(dt) {
     timers.car -= dt;
-    if (timers.car <= 0 && state.phase === 'drive' && bus.s < 2050) {
-      timers.car = 6 + random() * 6;
-      state.cars.push({ id: personId++, seed: 1 + Math.floor(random() * 50), s: bus.s + 240, d: -LANE, v: 12, hit: false, travelled: 0 });
+    if (timers.car <= 0 && state.phase === 'drive' && bus.s > 420 && bus.s < 1950) {
+      timers.car = 15 + random() * 10;
+      state.cars.push({ id: personId++, seed: 1 + Math.floor(random() * 50), s: bus.s + 240, d: -LANE, v: 10, hit: false, travelled: 0 });
     }
     for (const car of [...state.cars]) {
       const bend = Math.abs(at(car.s).kappa);
-      let want = car.hit ? 0 : Math.min(14, Math.sqrt(3.2 / Math.max(bend, 0.004)));
+      let want = car.hit ? 0 : Math.min(11, Math.sqrt(3.2 / Math.max(bend, 0.004)));
       for (const herd of herds) {
         const gap = car.s - herd.s;
         if (herd.active && gap > 0 && gap < 24) want = 0;
@@ -205,7 +209,7 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
         car.hit = true;
         stats.hits++;
         bus.v *= 0.25;
-        bus.d = Math.min(EDGE, bus.d + 0.5);
+        bus.rear = Math.min(EDGE, bus.rear + 0.5);
         jolt(0.3);
         emit('crash', context());
       }
@@ -213,7 +217,7 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
     }
 
     const t = state.tractor;
-    if (!t && bus.s > TRACTOR.from - 105 && bus.s < TRACTOR.from) {
+    if (!t && withTractor && bus.s > TRACTOR.from - 95 && bus.s < TRACTOR.from) {
       state.tractor = { s: TRACTOR.from, d: LANE, v: 0, travelled: 0, hit: false };
     } else if (t) {
       const turning = t.s > TRACTOR.to;
@@ -237,34 +241,23 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
   }
 
   // --- Zug ---------------------------------------------------------------
+  // Die S-Bahn wartet am Perron. Wer zu spät kommt, sieht sie wegfahren.
   function updateTrain(dt) {
     const train = state.train;
-    const leaves = TRAIN_DEPARTS * SECONDS_PER_MINUTE;
-    const arrives = leaves - 1.3 * SECONDS_PER_MINUTE;
-    const cruise = 17;
-    const slowing = 120;
-    const t = state.time;
-    let departAt = leaves;
-    if (stats.trainCaught) departAt = Math.max(leaves, timers.arrivedAt + 6);
-    if (t < arrives) {
-      const slowTime = (2 * slowing) / cruise;
-      const rest = arrives - t;
-      train.s = rest < slowTime
-        ? TRAIN_STOP - slowing * (rest / slowTime) ** 2
-        : TRAIN_STOP - slowing - cruise * (rest - slowTime);
-      train.doors = 0;
-    } else if (t < departAt) {
-      train.s = TRAIN_STOP;
-      train.doors = approach(train.doors, t > departAt - 1.5 ? 0 : 1, dt);
-    } else {
-      train.doors = 0;
-      if (!train.left) {
-        train.left = true;
-        emit('trainLeaves');
-      }
-      train.s = TRAIN_STOP + 0.55 * (t - departAt) ** 2;
+    const due = TRAIN_DEPARTS * SECONDS_PER_MINUTE;
+    const departAt = stats.trainCaught ? timers.arrivedAt + 7 : due;
+    train.wait = due - state.time;
+    if (state.time < departAt) {
+      train.doors = approach(train.doors, state.time > departAt - 1.5 ? 0 : 1, dt);
+      return;
     }
-    train.visible = train.s > RAIL.from - 40 && train.s < RAIL.from + 900;
+    train.doors = 0;
+    if (!train.left) {
+      train.left = true;
+      emit('trainLeaves', { caught: stats.trainCaught });
+    }
+    train.s = TRAIN_STOP + 0.8 * (state.time - departAt) ** 2;
+    train.visible = train.s < TRAIN_STOP + 600;
   }
 
   // --- Ereignisse unterwegs ----------------------------------------------
@@ -290,7 +283,7 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
     timers.coolOff -= dt;
     timers.harsh = bus.accel < -HARSH ? timers.harsh + dt : 0;
     if (timers.harsh > 0.18 && timers.coolHarsh <= 0) {
-      timers.coolHarsh = 5;
+      timers.coolHarsh = 8;
       stats.brakes++;
       jolt(0.22);
       for (const herd of herds) if (herd.active && !herd.slow) herd.harsh = true;
@@ -298,7 +291,7 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
     }
     timers.curve = Math.abs(bus.lateral) > CURVE_LIMIT ? timers.curve + dt : 0;
     if (timers.curve > 0.45 && timers.coolCurve <= 0) {
-      timers.coolCurve = 9;
+      timers.coolCurve = 14;
       stats.curves++;
       jolt(0.14);
       emit('curve', context());
@@ -312,7 +305,7 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
       emit('offroad', context());
     }
     // Der Kafi ist ein gedämpftes Pendel.
-    const push = clamp(bus.lateral * 0.075 + bus.accel * 0.05, -0.6, 0.6);
+    const push = clamp(bus.sway * 0.075 + bus.accel * 0.05, -0.6, 0.6);
     bus.sloshV += ((push - bus.slosh) * 46 - bus.sloshV * 5) * dt;
     bus.slosh = clamp(bus.slosh + bus.sloshV * dt, -0.75, 0.75);
   }
@@ -322,9 +315,9 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
       if (m.hit) continue;
       if (Math.abs(m.s - bus.s) < BUS_HALF && Math.abs(m.d - bus.d) < 1.75) {
         m.hit = true;
-        const splash = 0.05 + 0.19 * clamp(bus.v / 16, 0, 1); // langsam durch spritzt weniger
-        bus.dirt = Math.min(1, bus.dirt + splash);
-        emit('mud', { strong: bus.v > 7 });
+        const fast = bus.v > DRY_SPEED;
+        if (fast) bus.dirt = Math.min(1, bus.dirt + 0.22 + 0.2 * ((bus.v - DRY_SPEED) / (TOP_SPEED - DRY_SPEED)));
+        emit('mud', { strong: fast });
       }
     }
   }
@@ -452,10 +445,8 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
       stats.left += others;
       emit('left', context({ stop: stop.name }));
     }
-    const ahead = -state.delay;
-    if (ahead > 0.9) stats.early++;
     emit('depart', {
-      stop: stop.name, delay: stop.arrivedDelay, ahead, smooth: stop.smooth, dirt: stats.dirtAtStops.at(-1), complete: !leftBehind.length,
+      stop: stop.name, delay: stop.arrivedDelay, smooth: stop.smooth, dirt: stats.dirtAtStops.at(-1), complete: !leftBehind.length,
     });
   }
 
@@ -481,24 +472,31 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
     bus.braking = wanted > 0;
 
     const before = bus.v;
-    let a = bus.gas * 3.4 * (1 - (bus.v / TOP_SPEED) ** 2);
+    let a = bus.gas * 3 * (1 - (bus.v / TOP_SPEED) ** 2);
     if (bus.v > 0.05) a -= 0.35 + (gas ? 0 : 0.35) + (bus.offroad ? 1.6 : 0) + road.grade * 2.6;
     bus.v = clamp(bus.v + a * dt, 0, TOP_SPEED + 2);
     if (wanted) bus.v = Math.max(0, bus.v - bus.brake * dt);
     const real = dt > 0 ? (bus.v - before) / dt : 0;
     bus.accel += (real - bus.accel) * Math.min(1, dt * 14);
 
+    // Lenken: psi ist der Winkel des Busses zur Strasse. Der Bus fährt immer
+    // dorthin, wo er hinzeigt, und dreht wie ein echter um die Hinterachse.
     const steer = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-    bus.steer = approach(bus.steer, steer, dt * (steer === 0 ? 6 : 4.5));
-    const maxAngle = Math.min(0.3, 4 / Math.max(bus.v, 1));
-    bus.psi += (bus.steer * maxAngle - bus.psi) * Math.min(1, dt * 7);
+    bus.steer = approach(bus.steer, steer, dt * 8);
     bus.lateral = -road.kappa * bus.v * bus.v; // zieht nach aussen
-    const drift = bus.lateral * 0.17 + Math.sign(bus.lateral) * Math.max(0, Math.abs(bus.lateral) - 4) * 0.35;
-    bus.d += (Math.sin(bus.psi) * bus.v + drift) * dt;
-    if (Math.abs(bus.d) > EDGE) {
-      bus.d = clamp(bus.d, -EDGE, EDGE);
-      bus.v *= 1 - 0.5 * dt;
-    }
+    let angle = bus.steer * Math.min(0.24, 3 / Math.max(bus.v, 1));
+    // Ohne Lenken hält der Bus von selbst die eigene Spur.
+    if (!steer && Math.abs(bus.d - LANE) < 1.8) angle += clamp((LANE - bus.d) * 0.06, -0.06, 0.06);
+    // Zu schnell in der Kurve schiebt es ihn nach aussen.
+    angle += Math.sign(bus.lateral) * Math.min(0.2, Math.max(0, Math.abs(bus.lateral) - 3.2) * 0.03);
+    const turn = (angle - bus.psi) * Math.min(1, dt * Math.min(11, bus.v * 1.8));
+    bus.psi += turn;
+    bus.rear = clamp(bus.rear + Math.sin(bus.psi) * bus.v * dt, -EDGE, EDGE);
+    bus.d = clamp(bus.rear + Math.sin(bus.psi) * AXLE, -EDGE, EDGE);
+    if (Math.abs(bus.d) === EDGE) bus.v *= 1 - 0.5 * dt;
+    // Was man im Bus spürt: Kurve und Lenkbewegung zusammen.
+    const swerve = dt > 0 ? clamp((-turn / dt) * bus.v, -3.5, 3.5) : 0;
+    bus.sway += (bus.lateral + swerve - bus.sway) * Math.min(1, dt * 10);
     bus.s += bus.v * Math.cos(bus.psi) * dt;
   }
 
@@ -553,7 +551,7 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
     }
     if (state.phase === 'arrived') {
       timers.arrived += dt;
-      if (timers.arrived > 9) {
+      if (timers.arrived > 11) {
         state.phase = 'finished';
         emit('finished');
       }
@@ -585,6 +583,7 @@ export function createSim({ random = Math.random, emit = () => {} } = {}) {
     state, update, horn, nextStop,
     sendCleaners: () => { cleaners = true; },
     runnerActive: () => state.stopPhase === 'runner',
+    mudAhead: () => state.mud.some((m) => !m.hit && m.s - bus.s > 4 && m.s - bus.s < 60) && bus.v > DRY_SPEED,
     kidsAhead: () => !state.kidsHappy && KIDS.s - bus.s < 60 && KIDS.s - bus.s > -5,
     cowsAhead: () => herds.some((h) => h.active && h.s - bus.s < 90 && h.s - bus.s > 0),
   };
